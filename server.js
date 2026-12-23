@@ -87,10 +87,10 @@ async function start() {
 
       let startDate, endDate;
       if (quarter > 0) {
-        startDate = `${year}-${String((quarter-1)*3+1).padStart(2,'0')}-01`;
-        endDate = `${year}-${String(quarter*3).padStart(2,'0')}-${new Date(year, quarter*3, 0).getDate()}`;
+        startDate = `${year}-${String((quarter-1)*3+1).padStart(2,'0')}-01T00:00:00Z`;
+        endDate = `${year}-${String(quarter*3).padStart(2,'0')}-${new Date(year, quarter*3, 0).getDate()}T23:59:59Z`;
       } else {
-        startDate = `${year}-01-01`; endDate = `${year}-12-31`;
+        startDate = `${year}-01-01T00:00:00Z`; endDate = `${year}-12-31T23:59:59Z`;
       }
 
       const formId = req.query.form || 'xDagRbI6';
