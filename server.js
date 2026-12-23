@@ -93,7 +93,7 @@ async function start() {
         startDate = `${year}-01-01`; endDate = `${year}-12-31`;
       }
 
-      const formId = req.query.form || '01J717JA0WCY3GY1GTF316P85G';
+      const formId = req.query.form || 'xDagRbI6';
       const url = `https://api.typeform.com/forms/${formId}/responses?page_size=1000&completed=true&since=${startDate}&until=${endDate}`;
       const response = await fetch(url, { headers: { Authorization: `Bearer ${tfPat}` } });
       const data = await response.json();
