@@ -1,59 +1,73 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>JM Dashboard — Jersey Mutual</title>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>JM · Performance Dashboard</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--oxford:#142a45;--verdigris:#5eb8b7;--xanthous:#f9b233;--moonstone:#82aeb6;--bg:#f0f3f5;--card:#fff;--radius:10px}
+:root{--oxford:#142a45;--verdigris:#5eb8b7;--xanthous:#f9b233;--moonstone:#82aeb6;--bg:#f2f4f6;--card:#fff;--radius:12px;--shadow:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04)}
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:#1a1a2e}
-.hero{background:var(--oxford);color:#fff;padding:.8rem 1.2rem;position:sticky;top:0;z-index:100}
-.hero-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.4rem}
-.hero h1{font-size:1.1rem;font-weight:700}.hero h1 span{color:var(--verdigris)}
-.hero .sub{font-size:.7rem;opacity:.6}
-.controls{display:flex;gap:.3rem;align-items:center}
-.controls select{padding:.25rem .4rem;border-radius:4px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;font-size:.7rem;cursor:pointer}
+body{font-family:'Inter',-apple-system,system-ui,sans-serif;background:var(--bg);color:#1a1a2e;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.hero{background:var(--oxford);color:#fff;padding:0;position:sticky;top:0;z-index:100}
+.hero-inner{max-width:1400px;margin:0 auto;padding:.75rem 1.25rem}
+.hero-top{display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap}
+.hero h1{font-size:1.1rem;font-weight:700;letter-spacing:-.3px}
+.hero h1 span{color:var(--verdigris);font-weight:400}
+.hero .sub{font-size:.7rem;opacity:.5;margin-top:1px}
+.controls{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
+.controls select{padding:.3rem .5rem;border-radius:6px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.08);color:#fff;font-size:.7rem;cursor:pointer;font-family:'Inter',sans-serif;font-weight:500;appearance:none}
 .controls select option{color:#333;background:#fff}
-.tabs{display:flex;gap:0;margin-top:.4rem;overflow-x:auto}
-.tab{padding:.35rem .7rem;font-size:.7rem;cursor:pointer;opacity:.5;border-bottom:2px solid transparent;transition:all .2s;color:#fff;background:none;border-top:none;border-left:none;border-right:none;white-space:nowrap}
+.compare-toggle{display:flex;align-items:center;gap:.4rem;font-size:.65rem;color:rgba(255,255,255,.6);cursor:pointer}
+.compare-toggle input[type=checkbox]{accent-color:var(--verdigris);width:14px;height:14px;cursor:pointer}
+.tabs{display:flex;gap:0;margin-top:.5rem;border-bottom:1px solid rgba(255,255,255,.08)}
+.tab{padding:.4rem .85rem;font-size:.7rem;cursor:pointer;opacity:.5;border-bottom:2px solid transparent;transition:all .2s;color:#fff;background:none;border-top:none;border-left:none;border-right:none;white-space:nowrap;font-family:'Inter',sans-serif;font-weight:500}
 .tab:hover{opacity:.8}.tab.active{opacity:1;border-bottom-color:var(--verdigris)}
-main{max-width:1400px;margin:0 auto;padding:.6rem}
+main{max-width:1400px;margin:0 auto;padding:.85rem}
 .tab-content{display:none}.tab-content.active{display:block}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.5rem;margin-bottom:.8rem}
-.card{background:var(--card);border-radius:var(--radius);padding:.6rem .8rem;box-shadow:0 1px 3px rgba(0,0,0,.06);border-top:3px solid var(--verdigris)}
-.card .value{font-size:1.4rem;font-weight:800;color:var(--oxford);letter-spacing:-.5px}
-.card .label{font-size:.7rem;font-weight:600;margin-top:.1rem}
-.card .sub{font-size:.6rem;color:#888}
-.card .src{font-size:.5rem;text-transform:uppercase;letter-spacing:.5px;margin-top:.2rem;font-weight:600}
-.card.xanthous{border-top-color:var(--xanthous)}.card.moonstone{border-top-color:var(--moonstone)}
-.grid-2,.grid-3{display:grid;gap:.6rem;margin-bottom:.8rem}
-.grid-2{grid-template-columns:1fr 1fr}.grid-3{grid-template-columns:1fr 1fr 1fr}
-.chart-box{background:var(--card);border-radius:var(--radius);padding:.6rem;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-.chart-box h3{font-size:.75rem;color:var(--oxford);margin-bottom:.3rem;font-weight:600}
-.chart-box canvas{max-height:180px;max-width:100%}
-table{width:100%;border-collapse:collapse;background:var(--card);border-radius:var(--radius);overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06);font-size:.7rem}
-th{background:var(--oxford);color:#fff;padding:.35rem .4rem;text-align:left;font-weight:600;font-size:.65rem}
-td{padding:.3rem .4rem;border-bottom:1px solid #f0f0f0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.6rem;margin-bottom:1rem}
+.kpi{background:var(--card);border-radius:var(--radius);padding:.75rem .9rem;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--verdigris)}
+.kpi.xanthous::before{background:var(--xanthous)}.kpi.moonstone::before{background:var(--moonstone)}
+.kpi .top{display:flex;justify-content:space-between;align-items:flex-start}
+.kpi .value{font-size:1.5rem;font-weight:800;color:var(--oxford);letter-spacing:-.5px;line-height:1.1}
+.kpi .chg{font-size:.6rem;font-weight:600;padding:.15rem .4rem;border-radius:4px;white-space:nowrap;margin-left:.4rem}
+.chg-up{color:#166534;background:#dcfce7}.chg-down{color:#991b1b;background:#fee2e2}.chg-flat{color:#854d0e;background:#fef9c3}
+.kpi .label{font-size:.7rem;font-weight:500;color:#666;margin-top:.15rem}
+.kpi .sub{font-size:.6rem;color:#999;margin-top:.05rem}
+.kpi .src{font-size:.5rem;text-transform:uppercase;letter-spacing:.6px;margin-top:.25rem;font-weight:600}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:.85rem}
+.chart-box{background:var(--card);border-radius:var(--radius);padding:.85rem;box-shadow:var(--shadow)}
+.chart-box h3{font-size:.75rem;color:var(--oxford);margin-bottom:.5rem;font-weight:600;letter-spacing:-.2px}
+.chart-box .hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem}
+.chart-box .hdr .tag{font-size:.55rem;text-transform:uppercase;letter-spacing:.5px;color:#999;font-weight:600}
+.chart-box canvas{max-height:200px;max-width:100%}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);font-size:.7rem}
+th{background:var(--oxford);color:#fff;padding:.4rem .5rem;text-align:left;font-weight:600;font-size:.65rem;letter-spacing:.2px}
+td{padding:.35rem .5rem;border-bottom:1px solid #f0f0f0}
+tr:last-child td{border:none}
 .num{text-align:right;font-variant-numeric:tabular-nums}
 .badge{display:inline-block;padding:.1rem .35rem;border-radius:5px;font-size:.55rem;font-weight:600}
-.badge-green{background:#dcfce7;color:#166534}.badge-yellow{background:#fef9c3;color:#854d0e}.badge-red{background:#fee2e2;color:#991b1b}
-.loading{display:flex;justify-content:center;padding:1.5rem}
-.spinner{width:20px;height:20px;border:3px solid #e0e0e0;border-top-color:var(--verdigris);border-radius:50%;animation:spin .6s linear infinite}
+.badge-g{background:#dcfce7;color:#166534}.badge-y{background:#fef9c3;color:#854d0e}.badge-r{background:#fee2e2;color:#991b1b}
+.loading{display:flex;justify-content:center;padding:2rem}
+.spinner{width:22px;height:22px;border:3px solid #e0e0e0;border-top-color:var(--verdigris);border-radius:50%;animation:spin .6s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-@media(max-width:768px){.grid-2,.grid-3{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,1fr)}}
-.note{font-size:.65rem;color:#888;padding:.4rem;background:var(--card);border-radius:var(--radius);margin-bottom:.4rem}
+@media(max-width:768px){.grid-2{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
 <div class="hero">
+<div class="hero-inner">
 <div class="hero-top">
-<div><h1>Jersey Mutual <span>Dashboard</span></h1><div class="sub">All data sources consolidated</div></div>
+<div><h1>Jersey Mutual <span>·</span> Performance</h1><div class="sub">Marketing dashboard · all sources consolidated</div></div>
 <div class="controls">
 <select id="yearSelect"></select>
 <select id="quarterSelect"><option value="0">Full Year</option><option value="1">Q1</option><option value="2">Q2</option><option value="3" selected>Q3</option><option value="4">Q4</option></select>
-<span id="dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e"></span>
+<label class="compare-toggle"><input type="checkbox" id="cmpToggle"> Compare</label>
+<select id="cmpPeriod" style="display:none">
+<option value="qoq">vs Prev Quarter</option><option value="yoy">vs Same Quarter LY</option>
+</select>
+<span id="dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-left:.3rem"></span>
 </div>
 </div>
 <div class="tabs">
@@ -61,8 +75,8 @@ td{padding:.3rem .4rem;border-bottom:1px solid #f0f0f0}
 <button class="tab" data-tab="enquiries">Enquiries</button>
 <button class="tab" data-tab="web">Web & Ads</button>
 <button class="tab" data-tab="spend">Spend</button>
-<button class="tab" data-tab="comms">Comms</button>
 <button class="tab" data-tab="sources">Sources</button>
+</div>
 </div>
 </div>
 <main>
@@ -70,80 +84,96 @@ td{padding:.3rem .4rem;border-bottom:1px solid #f0f0f0}
 <div class="tab-content" id="tab-enquiries"><div id="enqContent" class="loading"><div class="spinner"></div></div></div>
 <div class="tab-content" id="tab-web"><div id="webContent" class="loading"><div class="spinner"></div></div></div>
 <div class="tab-content" id="tab-spend"><div id="spendContent" class="loading"><div class="spinner"></div></div></div>
-<div class="tab-content" id="tab-comms"><div id="commsContent" class="loading"><div class="spinner"></div></div></div>
 <div class="tab-content" id="tab-sources"><div id="sourcesContent" class="loading"><div class="spinner"></div></div></div>
 </main>
 <script>
 const YRS=[2019,2020,2021,2022,2023,2024,2025,2026,2027],MOS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const ys=document.getElementById('yearSelect');YRS.forEach(y=>{const o=document.createElement('option');o.value=y;o.text=y;if(y===2026)o.selected=true;ys.appendChild(o)});
-const charts={};let state={year:2026,quarter:3};
+const charts={};let state={year:2026,quarter:3,cmp:false,cmpType:'qoq'};
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
 document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
 document.getElementById('tab-'+t.dataset.tab).classList.add('active');
 document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===t));
 state.tab=t.dataset.tab;render()}));
-function load(){state.year=parseInt(ys.value);state.quarter=parseInt(document.getElementById('quarterSelect').value);render()}
+function load(){state.year=parseInt(ys.value);state.quarter=parseInt(document.getElementById('quarterSelect').value);state.cmp=document.getElementById('cmpToggle').checked;state.cmpType=document.getElementById('cmpPeriod').value;render()}
 ys.onchange=load;document.getElementById('quarterSelect').onchange=load;
+document.getElementById('cmpToggle').onchange=function(){document.getElementById('cmpPeriod').style.display=this.checked?'inline-block':'none';load()};
+document.getElementById('cmpPeriod').onchange=load;
 function dc(id){if(charts[id]){charts[id].destroy();delete charts[id]}}
 function mc(id,type,labels,datasets,opts={}){
 dc(id);const ctx=document.getElementById(id);if(!ctx)return;
-charts[id]=new Chart(ctx,{type,data:{labels,datasets:datasets.map(d=>({...d,borderWidth:2,borderRadius:3}))},
-options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:datasets.length>1,position:'bottom',labels:{boxWidth:10,padding:5,font:{size:9}}}},
-scales:{y:{beginAtZero:true,ticks:{font:{size:9}}},x:{ticks:{font:{size:9}}}},...opts}})}
+charts[id]=new Chart(ctx,{type,data:{labels,datasets:datasets.map(d=>({...d,borderWidth:2,borderRadius:3,pointRadius:2,pointHoverRadius:4}))},
+options:{responsive:true,maintainAspectRatio:false,interaction:{intersect:false,mode:'index'},
+plugins:{legend:{display:datasets.length>1,position:'bottom',labels:{boxWidth:10,padding:6,font:{size:9,family:'Inter'}},title:{display:false}},
+tooltip:{backgroundColor:'rgba(20,42,69,.95)',titleFont:{size:10},bodyFont:{size:9},padding:8,cornerRadius:6}},
+scales:{y:{beginAtZero:true,grid:{color:'rgba(0,0,0,.04)'},ticks:{font:{size:9,family:'Inter'}}},x:{grid:{display:false},ticks:{font:{size:9,family:'Inter'}}}},...opts}})}
 function mq(q){return q>0?[(q-1)*3+1,(q-1)*3+2,(q-1)*3+3]:[1,2,3,4,5,6,7,8,9,10,11,12]}
 function sr(rows,y,k){return rows.filter(r=>r.year===y&&r.metric_key===k).reduce((s,r)=>s+r.metric_value,0)}
-
+function chg(a,b){if(!a||!b)return null;return ((a-b)/b*100)}
+function fmt(v){return v.toLocaleString(undefined,{minimumFractionDigits:0})}
+function fmtd(v){return (v>=0?'+':'')+v.toFixed(1)+'%'}
+function chgBadg(v){return v>5?'chg-up':v<-5?'chg-down':'chg-flat'}
+function chgArrow(v){return v>5?'▲':v<-5?'▼':'→'}
 async function render(){
-const{year,quarter}=state;const months=mq(quarter),mons=months.map(m=>MOS[m-1]);
+const{year,quarter,cmp,cmpType}=state;const months=mq(quarter),mons=months.map(m=>MOS[m-1]);
+const cmpQ=cmpType==='yoy'?quarter:quarter>1?quarter-1:0;
+const cmpY=cmpType==='yoy'?year-1:year;
 const[ga4,stats,tf,statsAll]=await Promise.all([
 fetch(`/api/ga4?year=${year}&quarter=${quarter}`).then(r=>r.json()),
 fetch(`/api/stats?year=${year}&quarter=${quarter}`).then(r=>r.json()),
 fetch(`/api/typeform?year=${year}&quarter=${quarter}`).then(r=>r.json()),
-Promise.all([2021,2022,2024,2025,2026].map(y=>fetch(`/api/stats?year=${y}`).then(r=>r.json()))).then(all=>all.flatMap(s=>{
-const r=[];for(const[m,vals]of Object.entries(s.byMonth||{})){for(const[k,v]of Object.entries(vals))r.push({year:s.year,month:parseInt(m),metric_key:k,metric_value:v})}return r}))
-]);
+Promise.all([2021,2022,2023,2024,2025,2026].map(y=>fetch(`/api/stats?year=${y}`).then(r=>r.json()))).then(all=>all.flatMap(s=>{
+const r=[];for(const[m,vals]of Object.entries(s.byMonth||{})){for(const[k,v]of Object.entries(vals))r.push({year:s.year,month:parseInt(m),metric_key:k,metric_value:v})}return r}))]);
 const rows=[];for(const[m,vals]of Object.entries(stats.byMonth||{})){for(const[k,v]of Object.entries(vals))rows.push({year,month:parseInt(m),metric_key:k,metric_value:v})}
 const live=ga4.status==='live';document.getElementById('dot').style.background=live?'#22c55e':'#f9b233';
 const gt=ga4.totals||{},bm=ga4.byMonth||{};
-
-if(state.tab==='overview'){
-const apps=sr(rows,year,'apps_annual')||sr(rows,year,'applications');
-document.getElementById('ovContent').innerHTML=`
-<div class="cards">
-<div class="card"><div class="value">${(gt.sessions||0).toLocaleString()}</div><div class="label">Sessions</div><div class="sub">${mons.join('–')}</div><div class="src" style="color:var(--verdigris)">${live?'● Live GA4':'Cached'}</div></div>
-<div class="card xanthous"><div class="value">${(gt.users||0).toLocaleString()}</div><div class="label">Users</div><div class="src" style="color:var(--xanthous)">${live?'● Live':'Cached'}</div></div>
-<div class="card moonstone"><div class="value">${(gt.pageViews||0).toLocaleString()}</div><div class="label">Page Views</div><div class="src" style="color:var(--moonstone)">${live?'● Live':'Cached'}</div></div>
-<div class="card"><div class="value">${apps||'—'}</div><div class="label">Applications</div><div class="sub">${year}</div></div>
-<div class="card xanthous"><div class="value">${sr(rows,year,'total_enquiries_annual')||'—'}</div><div class="label">Total Enquiries</div><div class="sub">All routes</div></div>
-<div class="card moonstone"><div class="value">${sr(rows,year,'ad_spend_annual')?'£'+(sr(rows,year,'ad_spend_annual')/100).toFixed(0):'—'}</div><div class="label">Google Ads</div><div class="sub">Annual spend</div></div>
-</div>
-<div class="grid-2">
-<div class="chart-box"><h3>Monthly Sessions</h3><canvas id="c1"></canvas></div>
-<div class="chart-box"><h3>Applications (8-year history)</h3><canvas id="c2"></canvas></div>
-</div>
-<div class="grid-2">
-<div class="chart-box"><h3>Conversion Rate %</h3><canvas id="c3"></canvas></div>
-<div class="chart-box"><h3>Enquiries by Route FY25/26</h3><canvas id="c4"></canvas></div>
-</div>`;
-mc('c1','bar',mons,[{label:'Sessions',data:months.map(m=>bm[m]?.sessions||0),backgroundColor:'rgba(94,184,183,0.7)'}],{plugins:{legend:{display:false}}});
-const ah=YRS.filter(y=>y<2027).map(y=>sr(rows,y,'apps_annual'));
-mc('c2','bar',YRS.filter(y=>y<2027).map(String),[{label:'Annual',data:ah,backgroundColor:ah.map(v=>v>=900?'rgba(249,178,51,0.8)':'rgba(94,184,183,0.7)')}],{plugins:{legend:{display:false}}});
-mc('c3','bar',['2025','2026'],[{label:'Conv%',data:[3.62,1.73],backgroundColor:['rgba(94,184,183,0.7)','rgba(249,178,51,0.7)']}],{plugins:{legend:{display:false}},scales:{y:{max:5}}});
-mc('c4','doughnut',['Applications','Contact','Callbacks'],[{data:[721,309,63],backgroundColor:['rgba(94,184,183,0.8)','rgba(249,178,51,0.8)','rgba(130,174,182,0.8)']}],{plugins:{legend:{position:'bottom'}}});
+const sess=gt.sessions||0,users=gt.users||0,pvs=gt.pageViews||0;
+const apps=sr(statsAll,year,'apps_annual')||sr(rows,year,'applications')||0;
+const gads=sr(statsAll,year,'ad_spend_annual')||0;
+const enquiries=sr(statsAll,year,'total_enquiries_annual')||0;
+// Comparison data
+let cSess=0,cApps=0,cGads=0,cEnq=0;
+if(cmp){
+const cStats=cmpQ>0?await fetch(`/api/ga4?year=${cmpY}&quarter=${cmpQ}`).then(r=>r.json()):{totals:{}};
+cSess=cStats.totals?.sessions||0;cApps=sr(statsAll,cmpY,'apps_annual')||0;cGads=sr(statsAll,cmpY,'ad_spend_annual')||0;cEnq=sr(statsAll,cmpY,'total_enquiries_annual')||0;
 }
-
+function kpi(v,c,t,l,s,src){const p=chg(v,c);return`<div class="kpi${t||''}"><div class="top"><div class="value">${v||'—'}</div>${p!==null?`<div class="chg ${chgBadg(p)}">${chgArrow(p)}${fmtd(p)}</div>`:''}</div><div class="label">${l}</div><div class="sub">${s||''}</div><div class="src" style="color:${src==='● Live'?'var(--verdigris)':'var(--moonstone)'}">${src||''}</div></div>`}
+if(state.tab==='overview'){
+document.getElementById('ovContent').innerHTML=`
+<div class="kpis">
+${kpi(fmt(sess),cmp?cSess:null,'','Sessions',mons.join('–'),live?'● Live GA4':'Cached')}
+${kpi(fmt(users),null,'','Users','','')}
+${kpi(fmt(pvs),null,'','Page Views','','')}
+${kpi(apps,cmp?cApps:null,'','Applications',year,'Annual review')}
+${kpi(enquiries,cmp?cEnq:null,'xanthous','Total Enquiries','All routes','')}
+${kpi(gads?'£'+fmt(gads):'—',cmp?cGads:null,'moonstone','Google Ads','Annual spend','')}
+</div>
+<div class="grid-2">
+<div class="chart-box"><div class="hdr"><h3>Monthly Sessions</h3><span class="tag">GA4 · Live</span></div><canvas id="c1"></canvas></div>
+<div class="chart-box"><div class="hdr"><h3>Applications · 8-Year History</h3><span class="tag">Annual Review</span></div><canvas id="c2"></canvas></div>
+</div>
+<div class="grid-2">
+<div class="chart-box"><div class="hdr"><h3>Conversion Rate · YoY</h3><span class="tag">Annual Review</span></div><canvas id="c3"></canvas></div>
+<div class="chart-box"><div class="hdr"><h3>Enquiries by Route · FY25/26</h3><span class="tag">Annual Review</span></div><canvas id="c4"></canvas></div>
+</div>`;
+mc('c1','line',mons,[{label:'Sessions',data:months.map(m=>bm[m]?.sessions||0),borderColor:'rgba(94,184,183,1)',backgroundColor:'rgba(94,184,183,.1)',fill:true,tension:.3}],{plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v>=1000?(v/1000).toFixed(0)+'k':v}}}});
+const ah=YRS.filter(y=>y<2027).map(y=>sr(statsAll,y,'apps_annual'));
+mc('c2','bar',YRS.filter(y=>y<2027).map(String),[{label:'Applications',data:ah,backgroundColor:ah.map(v=>v>=900?'rgba(249,178,51,.85)':'rgba(94,184,183,.75)'),borderRadius:4}],{plugins:{legend:{display:false}}});
+mc('c3','bar',['FY24/25','FY25/26'],[{label:'Conversion Rate',data:[3.62,1.73],backgroundColor:['rgba(94,184,183,.75)','rgba(249,178,51,.75)'],borderRadius:4}],{plugins:{legend:{display:false}},scales:{y:{max:5,ticks:{callback:v=>v+'%'}}}});
+mc('c4','doughnut',['Applications','Contact','Callbacks'],[{data:[721,309,63],backgroundColor:['rgba(94,184,183,.85)','rgba(249,178,51,.85)','rgba(130,174,182,.7)'],borderWidth:0}],{plugins:{legend:{position:'bottom',labels:{padding:8}}}});
+}
 if(state.tab==='enquiries'){
 document.getElementById('enqContent').innerHTML=`
-<div class="cards" id="ec"></div>
-<div class="grid-2"><div class="chart-box"><h3>Applications by Month (Q3)</h3><canvas id="c5"></canvas></div>
-<div class="chart-box"><h3>Enquiry Routes — YoY</h3><canvas id="c6"></canvas></div></div>
+<div class="kpis" id="ec"></div>
+<div class="grid-2"><div class="chart-box"><div class="hdr"><h3>Applications · Q3 Comparison</h3><span class="tag">Typeform</span></div><canvas id="c5"></canvas></div>
+<div class="chart-box"><div class="hdr"><h3>Enquiry Routes · YoY</h3><span class="tag">Annual Review</span></div><canvas id="c6"></canvas></div></div>
 <div id="et"></div>`;
-document.getElementById('ec').innerHTML=`
-<div class="card"><div class="value">${sr(rows,year,'apps_annual')||722}</div><div class="label">Applications ${year}</div><div class="src" style="color:var(--verdigris)">${tf.status==='ok'?'● Live Typeform':'Annual review'}</div></div>
-<div class="card xanthous"><div class="value">${sr(rows,2025,'apps_annual')||969}</div><div class="label">FY24/25 (record)</div><div class="sub">31% above 7yr avg</div></div>
-<div class="card moonstone"><div class="value">${Math.round((1-((sr(rows,year,'apps_annual')||722)/(sr(rows,2025,'apps_annual')||969)))*100)}%</div><div class="label">YoY Change</div><div class="sub">${year} vs FY24/25</div></div>`;
-mc('c5','bar',['Jul','Aug','Sep'],[{label:'2024',data:[78,77,97],backgroundColor:'rgba(130,174,182,0.5)'},{label:'2025',data:[74,65,61],backgroundColor:'rgba(94,184,183,0.6)'},{label:'2026',data:[69,53,65],backgroundColor:'rgba(249,178,51,0.8)'}]);
-mc('c6','bar',['Applications','Contact','Callbacks','Total'],[{label:'FY24/25',data:[969,194,159,1334],backgroundColor:'rgba(94,184,183,0.7)'},{label:'FY25/26',data:[722,309,63,1093],backgroundColor:'rgba(249,178,51,0.7)'}]);
+document.getElementById('ec').innerHTML=
+kpi(apps,cmp?cApps:null,'',`Applications ${year}`,'','')+
+kpi(969,null,'xanthous','FY24/25 Record','31% above 7yr avg','')+
+kpi(apps&&969?Math.round((apps/969-1)*100)+'%':null,null,'moonstone','Change vs Record',`${year} vs FY24/25`,'');
+mc('c5','bar',['Jul','Aug','Sep'],[{label:'2024',data:[78,77,97],backgroundColor:'rgba(130,174,182,.5)',borderRadius:3},{label:'2025',data:[74,65,61],backgroundColor:'rgba(94,184,183,.65)',borderRadius:3},{label:'2026',data:[69,53,65],backgroundColor:'rgba(249,178,51,.85)',borderRadius:3}]);
+mc('c6','bar',['Applications','Contact','Callbacks','Total'],[{label:'FY24/25',data:[969,194,159,1334],backgroundColor:'rgba(94,184,183,.75)',borderRadius:3},{label:'FY25/26',data:[722,309,63,1093],backgroundColor:'rgba(249,178,51,.75)',borderRadius:3}]);
 document.getElementById('et').innerHTML=`<table><tr><th>Metric</th><th class="num">FY24/25</th><th class="num">FY25/26</th><th class="num">Chg</th></tr>
 <tr><td>Applications</td><td class="num">969</td><td class="num">722</td><td class="num" style="color:#991b1b">−27%</td></tr>
 <tr><td>Contact Form</td><td class="num">194</td><td class="num">309</td><td class="num" style="color:#166534">+59%</td></tr>
@@ -154,100 +184,61 @@ document.getElementById('et').innerHTML=`<table><tr><th>Metric</th><th class="nu
 <tr><td>Conversion Rate</td><td class="num">3.62%</td><td class="num">1.73%</td><td class="num" style="color:#991b1b">−52%</td></tr>
 <tr><td colspan="4" style="font-size:.6rem;color:#888;padding:.4rem">Source: JMIS Annual Review 2025-26 (Board, 30 Sep 2026)</td></tr></table>`;
 }
-
 if(state.tab==='web'){
 document.getElementById('webContent').innerHTML=`
-<div class="cards">
-<div class="card"><div class="value">${(gt.sessions||0).toLocaleString()}</div><div class="label">Sessions</div><div class="src" style="color:var(--verdigris)">${live?'● Live GA4':'Cached'}</div></div>
-<div class="card xanthous"><div class="value">${(gt.pageViews||0).toLocaleString()}</div><div class="label">Page Views</div><div class="src" style="color:var(--xanthous)">${live?'● Live':'Cached'}</div></div>
-<div class="card moonstone"><div class="value">${(gt.users||0).toLocaleString()}</div><div class="label">Users</div><div class="src" style="color:var(--moonstone)">${live?'● Live':'Cached'}</div></div>
-<div class="card"><div class="value">${sr(rows,year,'ad_clicks_annual')||'27,361'}</div><div class="label">Ad Clicks</div><div class="sub">Annual (Google Ads)</div></div>
+<div class="kpis">
+${kpi(fmt(sess),null,'','Sessions',mons.join('–'),live?'● Live GA4':'Cached')}
+${kpi(fmt(pvs),null,'','Page Views','','')}
+${kpi(fmt(users),null,'','Users','','')}
+${kpi(sr(statsAll,year,'ad_clicks_annual')||'27,361',null,'','Ad Clicks (annual)','','')}
 </div>
 <div class="grid-2">
-<div class="chart-box"><h3>Sessions vs Page Views</h3><canvas id="c7"></canvas></div>
-<div class="chart-box"><h3>Channel Conversion Rates</h3><canvas id="c8"></canvas></div>
+<div class="chart-box"><div class="hdr"><h3>Sessions vs Page Views</h3><span class="tag">GA4 · Live</span></div><canvas id="c7"></canvas></div>
+<div class="chart-box"><div class="hdr"><h3>Channel Conversion Rates</h3><span class="tag">Annual Review</span></div><canvas id="c8"></canvas></div>
 </div>
 <div id="wt"></div>`;
-mc('c7','bar',mons,[{label:'Sessions',data:months.map(m=>bm[m]?.sessions||0),backgroundColor:'rgba(94,184,183,0.7)'},{label:'Page Views',data:months.map(m=>bm[m]?.pageViews||0),backgroundColor:'rgba(130,174,182,0.7)'}]);
-mc('c8','bar',['Organic','Direct','Paid','All'],[{label:'2025',data:[10.32,3.27,1.90,3.62],backgroundColor:'rgba(94,184,183,0.7)'},{label:'2026',data:[8.26,1.15,0.84,1.73],backgroundColor:'rgba(249,178,51,0.7)'}]);
+mc('c7','line',mons,[{label:'Sessions',data:months.map(m=>bm[m]?.sessions||0),borderColor:'rgba(94,184,183,1)',backgroundColor:'rgba(94,184,183,.08)',fill:true,tension:.3},{label:'Page Views',data:months.map(m=>bm[m]?.pageViews||0),borderColor:'rgba(130,174,182,1)',backgroundColor:'rgba(130,174,182,.08)',fill:true,tension:.3}]);
+mc('c8','bar',['Organic','Direct','Paid','All'],[{label:'2025',data:[10.32,3.27,1.90,3.62],backgroundColor:'rgba(94,184,183,.75)',borderRadius:3},{label:'2026',data:[8.26,1.15,0.84,1.73],backgroundColor:'rgba(249,178,51,.75)',borderRadius:3}]);
 document.getElementById('wt').innerHTML=`<table><tr><th>Channel</th><th class="num">2025</th><th class="num">2026</th><th class="num">Chg</th></tr>
 <tr><td>Organic Search</td><td class="num">10.32%</td><td class="num">8.26%</td><td class="num" style="color:#991b1b">−20%</td></tr>
 <tr><td>Direct</td><td class="num">3.27%</td><td class="num">1.15%</td><td class="num" style="color:#991b1b">−65%</td></tr>
 <tr><td>Paid Search</td><td class="num">1.90%</td><td class="num">0.84%</td><td class="num" style="color:#991b1b">−56%</td></tr>
 <tr style="font-weight:700"><td>All Channels</td><td class="num">3.62%</td><td class="num">1.73%</td><td class="num" style="color:#991b1b">−52%</td></tr>
-<tr><td colspan="4" style="font-size:.6rem;color:#888;padding:.4rem">Source: GA4 + Annual Review. Rates = confirmation-page sessions.</td></tr></table>`;
+<tr><td colspan="4" style="font-size:.6rem;color:#888;padding:.4rem">Source: GA4 + Annual Review</td></tr></table>`;
 }
-
 if(state.tab==='spend'){
-const spendYears=[2021,2022,2024,2025,2026];
-const spendData=spendYears.map(y=>sr(statsAll,y,'media_spend_annual')||0);
-const total26=spendData[4];
+const spendYs=[2021,2022,2024,2025,2026];const sd=spendYs.map(y=>sr(statsAll,y,'media_spend_annual')||0);const t26=sd[4];
 document.getElementById('spendContent').innerHTML=`
-<div class="cards">
-<div class="card"><div class="value">£${total26.toLocaleString(undefined,{minimumFractionDigits:0})}</div><div class="label">Media Spend ${year}</div><div class="sub">From supplier invoices</div></div>
-<div class="card xanthous"><div class="value">£${spendData.slice(0,4).reduce((a,b)=>a+b,0).toLocaleString(undefined,{minimumFractionDigits:0})}</div><div class="label">2021–2025 Total</div><div class="sub">From historical PDFs</div></div>
-<div class="card moonstone"><div class="value">${spendYears.length}</div><div class="label">Years of Data</div><div class="sub">274 supplier invoices</div></div>
+<div class="kpis">
+${kpi('£'+fmt(t26),null,'','Media Spend',year,'Verified')}
+${kpi('£'+fmt(sd.slice(0,4).reduce((a,b)=>a+b,0)),null,'xanthous','2021–2025 Total','From PDFs','')}
+${kpi(spendYs.length+' yrs',null,'moonstone','Data Coverage','274 invoices','')}
 </div>
 <div class="grid-2">
-<div class="chart-box"><h3>Annual Media Spend</h3><canvas id="c9"></canvas></div>
-<div class="chart-box"><h3>Budget vs Actual (FY25/26)</h3><canvas id="c10"></canvas></div>
+<div class="chart-box"><div class="hdr"><h3>Annual Media Spend</h3><span class="tag">Verified</span></div><canvas id="c9"></canvas></div>
+<div class="chart-box"><div class="hdr"><h3>Budget vs Actual (FY25/26)</h3><span class="tag">Annual Review</span></div><canvas id="c10"></canvas></div>
 </div>
 <div id="st"></div>`;
-mc('c9','bar',spendYears.map(String),[{label:'Media Spend',data:spendData,backgroundColor:spendData.map(v=>v>80000?'rgba(249,178,51,0.8)':v>40000?'rgba(94,184,183,0.7)':'rgba(130,174,182,0.7)')}],{plugins:{legend:{display:false}}});
-mc('c10','bar',['Agency','Advertising','Sponsorship','CSR','Total'],[{label:'Budget',data:[40000,90000,25000,10000,165000],backgroundColor:'rgba(130,174,182,0.5)'},{label:'Actual',data:[39575,58651,15550,15036,128812],backgroundColor:'rgba(94,184,183,0.7)'},{label:'Proposed',data:[40000,81000,15000,29000,165000],backgroundColor:'rgba(249,178,51,0.7)'}]);
-document.getElementById('st').innerHTML=`<table><tr><th>Year</th><th class="num">Invoices</th><th class="num">Total Spend</th><th>Data Source</th></tr>
+mc('c9','bar',spendYs.map(String),[{label:'Media Spend',data:sd,backgroundColor:sd.map(v=>v>80000?'rgba(249,178,51,.85)':v>40000?'rgba(94,184,183,.75)':'rgba(130,174,182,.65)'),borderRadius:4}],{plugins:{legend:{display:false}}});
+mc('c10','bar',['Agency','Advertising','Sponsorship','CSR','Total'],[{label:'Budget',data:[40000,90000,25000,10000,165000],backgroundColor:'rgba(130,174,182,.45)',borderRadius:3},{label:'Actual',data:[39575,58651,15550,15036,128812],backgroundColor:'rgba(94,184,183,.75)',borderRadius:3},{label:'Proposed',data:[40000,81000,15000,29000,165000],backgroundColor:'rgba(249,178,51,.75)',borderRadius:3}]);
+document.getElementById('st').innerHTML=`<table><tr><th>Year</th><th class="num">Invoices</th><th class="num">Total</th><th>Source</th></tr>
 <tr><td>2021</td><td class="num">20</td><td class="num">£14,752</td><td>Drive PDFs (Oct–Dec)</td></tr>
 <tr><td>2022</td><td class="num">148</td><td class="num">£113,595</td><td>Drive PDFs (full year)</td></tr>
 <tr><td>2024</td><td class="num">74</td><td class="num">£65,677</td><td>Drive PDFs (Jul–Dec)</td></tr>
 <tr><td>2025</td><td class="num">73</td><td class="num">£51,774</td><td>Drive PDFs (partial)</td></tr>
-<tr><td>2026</td><td class="num">30+</td><td class="num">£${total26.toLocaleString(undefined,{minimumFractionDigits:0})}</td><td>Verified (Wolff)</td></tr>
-<tr><td colspan="4" style="font-size:.6rem;color:#888;padding:.4rem">274 invoices from Drive PDFs + Wolff reconciliation. GST-excluded. 2022 high due to TV/airport/film production.</td></tr></table>`;
+<tr><td>2026</td><td class="num">30+</td><td class="num">£${fmt(t26)}</td><td>Verified (Wolff)</td></tr>
+<tr><td colspan="4" style="font-size:.6rem;color:#888;padding:.4rem">274 invoices · 2023 data in JMIS reports folder</td></tr></table>`;
 }
-
-if(state.tab==='comms'){
-document.getElementById('commsContent').innerHTML=`
-<div class="cards">
-<div class="card"><div class="value">52</div><div class="label">Placements</div><div class="sub">Across 4 quarters</div></div>
-<div class="card xanthous"><div class="value">6</div><div class="label">New Executions</div><div class="sub">J109–J114</div></div>
-<div class="card moonstone"><div class="value">12</div><div class="label">CSR Orgs</div><div class="sub">Supported</div></div>
-</div>
-<div class="grid-2">
-<div class="chart-box"><h3>Creative Output by Quarter</h3><canvas id="c11"></canvas></div>
-<div class="chart-box"><h3>Media Mix (estimated)</h3><canvas id="c12"></canvas></div>
-</div>
-<div id="ct"></div>`;
-mc('c11','bar',['Q4 2025','Q1 2026','Q2 2026','Q3 2026'],[{label:'Placements',data:[21,16,15,0],backgroundColor:'rgba(94,184,183,0.7)'}],{plugins:{legend:{display:false}}});
-mc('c12','doughnut',['Print','Outdoor','Digital','TV','Radio','Sponsor'],[{data:[35,20,15,10,8,12],backgroundColor:['rgba(94,184,183,0.8)','rgba(249,178,51,0.8)','rgba(130,174,182,0.8)','rgba(20,42,69,0.8)','rgba(130,174,182,0.5)','rgba(249,178,51,0.5)']}],{plugins:{legend:{position:'bottom'}}});
-document.getElementById('ct').innerHTML=`<table><tr><th>Quarter</th><th>Focus</th><th class="num">Plcmts</th><th>Key Activity</th></tr>
-<tr><td>Q4 2025</td><td>Renewals</td><td class="num">21</td><td>Office TV cut, radio 50-slots, Lines Homelife, Sovereign LUX</td></tr>
-<tr><td>Q1 2026</td><td>Creative</td><td class="num">16</td><td>Airport installation, After the Storm TV, Chess launch</td></tr>
-<tr><td>Q2 2026</td><td>Continuity</td><td class="num">15</td><td>Chess continues, first member email, airport + Wanderers</td></tr>
-<tr><td>Q3 2026</td><td>Community</td><td class="num">TBC</td><td>Charity of Year J114, Gorey Fête, Clock Tower, Sovereign Rural</td></tr>
-<tr><td colspan="4" style="font-size:.6rem;color:#888;padding:.4rem">Executions: J109 Sovereign · J110 Wellies · J111 After the Storm · J112/113 Chess · J114 Charity of Year. CSR: Gorey Fête, Bonfire, Genuine Jersey Christmas, GROW, Les Amis, Wanderers</td></tr></table>`;
-}
-
 if(state.tab==='sources'){
 document.getElementById('sourcesContent').innerHTML=`
-<div class="note">Data consolidated from 6 sources. Last updated: ${new Date().toISOString().slice(0,10)}</div>
+<div style="font-size:.7rem;color:#888;padding:.4rem .5rem;background:var(--card);border-radius:var(--radius);margin-bottom:.6rem;box-shadow:var(--shadow)">Updated ${new Date().toISOString().slice(0,10)} · Toggle Compare for period-over-period</div>
 <table><tr><th>Source</th><th>Type</th><th>Data</th><th>Status</th></tr>
-<tr><td>Google Analytics 4</td><td>Live API</td><td>Sessions, users, page views</td><td><span class="badge badge-green">● Live</span></td></tr>
-<tr><td>Typeform</td><td>API</td><td>Application submissions</td><td><span class="badge ${tf.status==='ok'?'badge-green':'badge-yellow'}">${tf.status==='ok'?'● Live':'Needs redeploy'}</span></td></tr>
-<tr><td>Annual Review 2025-26</td><td>PDF (Drive)</td><td>Enquiries, spend, budget, channels, conversion</td><td><span class="badge badge-green">✓ Imported</span></td></tr>
-<tr><td>Q3 2026 Report</td><td>HTML (Drive)</td><td>187 apps, £1,675 Ads, 7,932 clicks</td><td><span class="badge badge-green">✓ Imported</span></td></tr>
-<tr><td>Historical Bills 2021–2025</td><td>PDFs (Drive)</td><td>274 invoices, £245,798 total spend</td><td><span class="badge badge-green">✓ Imported</span></td></tr>
-<tr><td>Media Bills 2026</td><td>PDFs (Drive)</td><td>Verified monthly supplier invoices (Wolff)</td><td><span class="badge badge-green">✓ Verified</span></td></tr>
-<tr><td>Marketing Notes</td><td>Google Docs</td><td>Charity of Year, newsletters</td><td><span class="badge badge-green">✓ Referenced</span></td></tr>
-<tr><td colspan="4" style="font-size:.6rem;color:#888;padding:.4rem">274 historical invoices extracted from 280 PDFs across 33 monthly folders. 2023 gap in Drive data.</td></tr></table>
-</table>
-<div style="margin-top:.6rem"><h3 style="font-size:.75rem;color:var(--oxford);margin-bottom:.4rem">Key Findings</h3>
-<table><tr><th>Finding</th><th>Detail</th></tr>
-<tr><td>Best year on record</td><td>FY24/25: 969 apps — 31% above 7yr avg of 741</td></tr>
-<tr><td>Conversion halved</td><td>3.62%→1.73% (−52%) — every channel, from Jan 2026</td></tr>
-<tr><td>Form friction</td><td>49 questions, 21min, 34.6% completion — 1,400+ abandon/yr</td></tr>
-<tr><td>Four fixes</td><td>Redirects, route paid traffic, shorten form, restore tracking</td></tr>
-<tr><td>Budget held</td><td>£165K total; airport 33% of £81K advertising line</td></tr>
-<tr><td>Contact form +59%</td><td>People taking shorter route — corroborates friction thesis</td></tr>
-</table></div>`;
+<tr><td>Google Analytics 4</td><td>Live API</td><td>Sessions, users, page views</td><td><span class="badge badge-g">● Live</span></td></tr>
+<tr><td>Typeform</td><td>API</td><td>Application submissions</td><td><span class="badge ${tf.status==='ok'?'badge-g':'badge-y'}">${tf.status==='ok'?'● Live':'Needs deploy'}</span></td></tr>
+<tr><td>Annual Review 2025-26</td><td>PDF</td><td>Enquiries, budget, conversion</td><td><span class="badge badge-g">✓ Imported</span></td></tr>
+<tr><td>Historical Bills 2021–2025</td><td>PDFs</td><td>274 invoices, £245,798</td><td><span class="badge badge-g">✓ Imported</span></td></tr>
+<tr><td>Media Bills 2026</td><td>PDFs</td><td>Verified monthly (Wolff)</td><td><span class="badge badge-g">✓ Verified</span></td></tr>
+<tr><td colspan="4" style="font-size:.6rem;color:#888;padding:.4rem">2023: JMIS reports folder has monthly overview PDFs (23_01–23_12) with Google Ads and spend data</td></tr></table>`;
 }
 }
 render();
