@@ -1,65 +1,57 @@
-const Database = require('better-sqlite3');
-const path = require('path');
+const initSqlJs = require('sql.js');
 const fs = require('fs');
+const path = require('path');
 
 const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'dashboard.db');
 
-// Ensure data directory exists
-fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+let db = null;
 
-const db = new Database(DB_PATH);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+async function getDb() {
+  if (db) return db;
+  const SQL = await initSqlJs();
+  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+  if (fs.existsSync(DB_PATH)) {
+    db = new SQL.Database(fs.readFileSync(DB_PATH));
+  } else {
+    db = new SQL.Database();
+  }
+  db.run('PRAGMA foreign_keys=ON');
+  db.run(`CREATE TABLE IF NOT EXISTS monthly_metrics (id INTEGER PRIMARY KEY AUTOINCREMENT, year INTEGER NOT NULL, month INTEGER NOT NULL, source TEXT NOT NULL, metric_key TEXT NOT NULL, metric_value REAL, metadata TEXT, created_at TEXT DEFAULT (datetime('now')), UNIQUE(year, month, source, metric_key))`);
+  db.run(`CREATE TABLE IF NOT EXISTS media_placements (id INTEGER PRIMARY KEY AUTOINCREMENT, year INTEGER NOT NULL, quarter INTEGER NOT NULL, title TEXT NOT NULL, placement TEXT, campaign TEXT, ref TEXT, category TEXT, cost_pence INTEGER DEFAULT 0, created_at TEXT DEFAULT (datetime('now')))`);
+  db.run(`CREATE TABLE IF NOT EXISTS import_log (id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, file_name TEXT, rows_imported INTEGER DEFAULT 0, status TEXT DEFAULT 'success', message TEXT, created_at TEXT DEFAULT (datetime('now')))`);
+  save();
+  return db;
+}
 
-// Schema
-db.exec(`
-  CREATE TABLE IF NOT EXISTS quarterly_metrics (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    year INTEGER NOT NULL,
-    quarter INTEGER NOT NULL,
-    source TEXT NOT NULL,  -- 'ga4', 'typeform', 'google_ads', 'manual', 'pdf_import', 'email_import'
-    metric_key TEXT NOT NULL,
-    metric_value REAL,
-    metadata TEXT,  -- JSON for complex data (media placements, etc.)
-    created_at TEXT DEFAULT (datetime('now')),
-    updated_at TEXT DEFAULT (datetime('now')),
-    UNIQUE(year, quarter, source, metric_key)
-  );
+function save() {
+  if (db) fs.writeFileSync(DB_PATH, Buffer.from(db.export()));
+}
 
-  CREATE TABLE IF NOT EXISTS monthly_metrics (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    year INTEGER NOT NULL,
-    month INTEGER NOT NULL,
-    source TEXT NOT NULL,
-    metric_key TEXT NOT NULL,
-    metric_value REAL,
-    metadata TEXT,
-    created_at TEXT DEFAULT (datetime('now')),
-    UNIQUE(year, month, source, metric_key)
-  );
+function run(sql, params = []) {
+  if (!db) throw new Error('DB not initialized');
+  db.run(sql, params);
+  save();
+}
 
-  CREATE TABLE IF NOT EXISTS media_placements (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    year INTEGER NOT NULL,
-    quarter INTEGER NOT NULL,
-    title TEXT NOT NULL,
-    placement TEXT,
-    campaign TEXT,
-    ref TEXT,
-    category TEXT,
-    cost_pence INTEGER DEFAULT 0,
-    created_at TEXT DEFAULT (datetime('now'))
-  );
+function all(sql, params = []) {
+  if (!db) throw new Error('DB not initialized');
+  const stmt = db.prepare(sql);
+  if (params.length) stmt.bind(params);
+  const rows = [];
+  while (stmt.step()) rows.push(stmt.getAsObject());
+  stmt.free();
+  return rows;
+}
 
-  CREATE TABLE IF NOT EXISTS import_log (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    source TEXT NOT NULL,
-    file_name TEXT,
-    rows_imported INTEGER DEFAULT 0,
-    status TEXT DEFAULT 'success',
-    message TEXT,
-    created_at TEXT DEFAULT (datetime('now'))
-  );
-`);
+function get(sql, params = []) {
+  const rows = all(sql, params);
+  return rows[0] || null;
+}
 
-module.exports = db;
+function transaction(fn) {
+  db.run('BEGIN');
+  try { fn(); db.run('COMMIT'); save(); }
+  catch (e) { db.run('ROLLBACK'); throw e; }
+}
+
+module.exports = { getDb, run, all, get, transaction, save, DB_PATH };
