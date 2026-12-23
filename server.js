@@ -77,6 +77,45 @@ async function start() {
     }
   });
 
+  // ── Typeform endpoint ──
+  app.get('/api/typeform', async (req, res) => {
+    try {
+      const year = parseInt(req.query.year) || new Date().getFullYear();
+      const quarter = parseInt(req.query.quarter) || 0;
+      const tfPat = process.env.TYPEFORM_PAT;
+      if (!tfPat) return res.json({ status: 'no_token', message: 'TYPEFORM_PAT not set' });
+
+      let startDate, endDate;
+      if (quarter > 0) {
+        startDate = `${year}-${String((quarter-1)*3+1).padStart(2,'0')}-01`;
+        endDate = `${year}-${String(quarter*3).padStart(2,'0')}-${new Date(year, quarter*3, 0).getDate()}`;
+      } else {
+        startDate = `${year}-01-01`; endDate = `${year}-12-31`;
+      }
+
+      const formId = req.query.form || '01J717JA0WCY3GY1GTF316P85G';
+      const url = `https://api.typeform.com/forms/${formId}/responses?page_size=1000&completed=true&since=${startDate}&until=${endDate}`;
+      const response = await fetch(url, { headers: { Authorization: `Bearer ${tfPat}` } });
+      const data = await response.json();
+      if (!response.ok) return res.status(400).json({ error: data });
+
+      const byMonth = {};
+      for (const item of data.items || []) {
+        const d = new Date(item.submitted_at);
+        const m = d.getMonth() + 1;
+        byMonth[m] = (byMonth[m] || 0) + 1;
+      }
+
+      // Cache in DB
+      for (const [m, count] of Object.entries(byMonth)) {
+        db.run(`INSERT OR REPLACE INTO monthly_metrics (year, month, source, metric_key, metric_value) VALUES (?, ?, 'typeform', 'applications', ?)`, [year, parseInt(m), count]);
+      }
+      res.json({ status: 'ok', formId, total: data.total_items || 0, byMonth });
+    } catch (e) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   // ── Dashboard stats endpoint ──
   app.get('/api/stats', (req, res) => {
     try {
