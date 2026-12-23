@@ -95,10 +95,13 @@ function sr(rows,y,k){return rows.filter(r=>r.year===y&&r.metric_key===k).reduce
 
 async function render(){
 const{year,quarter}=state;const months=mq(quarter),mons=months.map(m=>MOS[m-1]);
-const[ga4,stats,tf]=await Promise.all([
+const[ga4,stats,tf,statsAll]=await Promise.all([
 fetch(`/api/ga4?year=${year}&quarter=${quarter}`).then(r=>r.json()),
 fetch(`/api/stats?year=${year}&quarter=${quarter}`).then(r=>r.json()),
-fetch(`/api/typeform?year=${year}&quarter=${quarter}`).then(r=>r.json())]);
+fetch(`/api/typeform?year=${year}&quarter=${quarter}`).then(r=>r.json()),
+Promise.all([2021,2022,2024,2025,2026].map(y=>fetch(`/api/stats?year=${y}`).then(r=>r.json()))).then(all=>all.flatMap(s=>{
+const r=[];for(const[m,vals]of Object.entries(s.byMonth||{})){for(const[k,v]of Object.entries(vals))r.push({year:s.year,month:parseInt(m),metric_key:k,metric_value:v})}return r}))
+]);
 const rows=[];for(const[m,vals]of Object.entries(stats.byMonth||{})){for(const[k,v]of Object.entries(vals))rows.push({year,month:parseInt(m),metric_key:k,metric_value:v})}
 const live=ga4.status==='live';document.getElementById('dot').style.background=live?'#22c55e':'#f9b233';
 const gt=ga4.totals||{},bm=ga4.byMonth||{};
@@ -176,24 +179,29 @@ document.getElementById('wt').innerHTML=`<table><tr><th>Channel</th><th class="n
 }
 
 if(state.tab==='spend'){
-const items=[['Airport',17678,26500],['Google Ads',6870,6900],['JEP/Homelife',6287,6000],['TV',9621,7000],['Islander',4455,4455],['Places',3861,3861],['Radio',2601,3000],['Film Prod',6260,0],['Paid Social',0,6000],['AI Targeting',0,4800],['Stock Photo',0,5520],['Rural',1000,1000],['PJ News',495,495],['Clock Tower',310,310],['Bus Backs',1149,0]];
+const spendYears=[2021,2022,2024,2025,2026];
+const spendData=spendYears.map(y=>sr(statsAll,y,'media_spend_annual')||0);
+const total26=spendData[4];
 document.getElementById('spendContent').innerHTML=`
 <div class="cards">
-<div class="card"><div class="value">£${(128812/100).toFixed(0)}</div><div class="label">Total FY25/26</div><div class="sub">£36K under budget</div></div>
-<div class="card xanthous"><div class="value">£${(81000/100).toFixed(0)}</div><div class="label">Advert Budget FY26/27</div><div class="sub">Proposed</div></div>
-<div class="card moonstone"><div class="value">£${(26500/100).toFixed(0)}</div><div class="label">Airport (33% of line)</div><div class="sub">£2,208/mo committed</div></div>
+<div class="card"><div class="value">£${total26.toLocaleString(undefined,{minimumFractionDigits:0})}</div><div class="label">Media Spend ${year}</div><div class="sub">From supplier invoices</div></div>
+<div class="card xanthous"><div class="value">£${spendData.slice(0,4).reduce((a,b)=>a+b,0).toLocaleString(undefined,{minimumFractionDigits:0})}</div><div class="label">2021–2025 Total</div><div class="sub">From historical PDFs</div></div>
+<div class="card moonstone"><div class="value">${spendYears.length}</div><div class="label">Years of Data</div><div class="sub">274 supplier invoices</div></div>
 </div>
 <div class="grid-2">
-<div class="chart-box"><h3>Media Spend by Channel</h3><canvas id="c9"></canvas></div>
-<div class="chart-box"><h3>Budget vs Actual vs Proposed</h3><canvas id="c10"></canvas></div>
+<div class="chart-box"><h3>Annual Media Spend</h3><canvas id="c9"></canvas></div>
+<div class="chart-box"><h3>Budget vs Actual (FY25/26)</h3><canvas id="c10"></canvas></div>
 </div>
 <div id="st"></div>`;
-mc('c9','bar',items.map(i=>i[0]),[{label:'FY25/26',data:items.map(i=>i[1]),backgroundColor:'rgba(94,184,183,0.7)'},{label:'FY26/27',data:items.map(i=>i[2]),backgroundColor:'rgba(249,178,51,0.7)'}]);
+mc('c9','bar',spendYears.map(String),[{label:'Media Spend',data:spendData,backgroundColor:spendData.map(v=>v>80000?'rgba(249,178,51,0.8)':v>40000?'rgba(94,184,183,0.7)':'rgba(130,174,182,0.7)')}],{plugins:{legend:{display:false}}});
 mc('c10','bar',['Agency','Advertising','Sponsorship','CSR','Total'],[{label:'Budget',data:[40000,90000,25000,10000,165000],backgroundColor:'rgba(130,174,182,0.5)'},{label:'Actual',data:[39575,58651,15550,15036,128812],backgroundColor:'rgba(94,184,183,0.7)'},{label:'Proposed',data:[40000,81000,15000,29000,165000],backgroundColor:'rgba(249,178,51,0.7)'}]);
-document.getElementById('st').innerHTML=`<table><tr><th>Item</th><th class="num">FY25/26</th><th class="num">FY26/27</th><th class="num">Chg</th></tr>
-${items.map(i=>`<tr><td>${i[0]}</td><td class="num">${i[1]?'£'+(i[1]/100).toFixed(0):'—'}</td><td class="num">${i[2]?'£'+(i[2]/100).toFixed(0):'—'}</td><td class="num">${i[2]-i[1]>0?'+':''}${i[2]-i[1]?'£'+((i[2]-i[1])/100).toFixed(0):'—'}</td></tr>`).join('')}
-<tr style="font-weight:700;background:#f5f7f7"><td>Working media</td><td class="num">£${(60587/100).toFixed(0)}</td><td class="num">£${(75841/100).toFixed(0)}</td><td class="num">+£${((75841-60587)/100).toFixed(0)}</td></tr>
-<tr><td colspan="4" style="font-size:.6rem;color:#888;padding:.4rem">Source: JMIS Annual Review. Net of GST. Event production on CSR line.</td></tr></table>`;
+document.getElementById('st').innerHTML=`<table><tr><th>Year</th><th class="num">Invoices</th><th class="num">Total Spend</th><th>Data Source</th></tr>
+<tr><td>2021</td><td class="num">20</td><td class="num">£14,752</td><td>Drive PDFs (Oct–Dec)</td></tr>
+<tr><td>2022</td><td class="num">148</td><td class="num">£113,595</td><td>Drive PDFs (full year)</td></tr>
+<tr><td>2024</td><td class="num">74</td><td class="num">£65,677</td><td>Drive PDFs (Jul–Dec)</td></tr>
+<tr><td>2025</td><td class="num">73</td><td class="num">£51,774</td><td>Drive PDFs (partial)</td></tr>
+<tr><td>2026</td><td class="num">30+</td><td class="num">£${total26.toLocaleString(undefined,{minimumFractionDigits:0})}</td><td>Verified (Wolff)</td></tr>
+<tr><td colspan="4" style="font-size:.6rem;color:#888;padding:.4rem">274 invoices from Drive PDFs + Wolff reconciliation. GST-excluded. 2022 high due to TV/airport/film production.</td></tr></table>`;
 }
 
 if(state.tab==='comms'){
@@ -226,9 +234,10 @@ document.getElementById('sourcesContent').innerHTML=`
 <tr><td>Typeform</td><td>API</td><td>Application submissions</td><td><span class="badge ${tf.status==='ok'?'badge-green':'badge-yellow'}">${tf.status==='ok'?'● Live':'Needs redeploy'}</span></td></tr>
 <tr><td>Annual Review 2025-26</td><td>PDF (Drive)</td><td>Enquiries, spend, budget, channels, conversion</td><td><span class="badge badge-green">✓ Imported</span></td></tr>
 <tr><td>Q3 2026 Report</td><td>HTML (Drive)</td><td>187 apps, £1,675 Ads, 7,932 clicks</td><td><span class="badge badge-green">✓ Imported</span></td></tr>
-<tr><td>Media Bills (Drive)</td><td>PDFs</td><td>Monthly supplier invoices</td><td><span class="badge badge-green">✓ Filed</span></td></tr>
+<tr><td>Historical Bills 2021–2025</td><td>PDFs (Drive)</td><td>274 invoices, £245,798 total spend</td><td><span class="badge badge-green">✓ Imported</span></td></tr>
+<tr><td>Media Bills 2026</td><td>PDFs (Drive)</td><td>Verified monthly supplier invoices (Wolff)</td><td><span class="badge badge-green">✓ Verified</span></td></tr>
 <tr><td>Marketing Notes</td><td>Google Docs</td><td>Charity of Year, newsletters</td><td><span class="badge badge-green">✓ Referenced</span></td></tr>
-<tr><td colspan="4" style="font-size:.6rem;color:#888;padding:.4rem">Next: Q4 2026 data after quarter close. Redeploy to activate Typeform PAT.</td></tr>
+<tr><td colspan="4" style="font-size:.6rem;color:#888;padding:.4rem">274 historical invoices extracted from 280 PDFs across 33 monthly folders. 2023 gap in Drive data.</td></tr></table>
 </table>
 <div style="margin-top:.6rem"><h3 style="font-size:.75rem;color:var(--oxford);margin-bottom:.4rem">Key Findings</h3>
 <table><tr><th>Finding</th><th>Detail</th></tr>
