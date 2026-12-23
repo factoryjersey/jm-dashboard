@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JM Dashboard</title>
+<style>
+  :root { --oxford: #142a45; --verdigris: #5eb8b7; --xanthous: #f9b233; --moonstone: #82aeb6; --bg: #f5f7f7; --card: #fff; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: #333; }
+  .hero { background: var(--oxford); color: #fff; padding: 2rem 1.5rem; }
+  .hero h1 { font-size: 1.8rem; margin-bottom: .25rem; }
+  .hero p { opacity: .7; font-size: .9rem; }
+  .hero .controls { display: flex; gap: .75rem; margin-top: 1rem; flex-wrap: wrap; }
+  .hero select { padding: .4rem .75rem; border-radius: 6px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.1); color: #fff; font-size: .85rem; }
+  .hero select option { color: #333; background: #fff; }
+  main { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+  .card { background: var(--card); border-radius: 10px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); border-top: 4px solid var(--verdigris); }
+  .card .value { font-size: 2rem; font-weight: 700; color: var(--oxford); }
+  .card .label { font-size: .85rem; font-weight: 600; margin-top: .25rem; }
+  .card .sub { font-size: .75rem; color: #888; margin-top: .15rem; }
+  .card .source { font-size: .65rem; color: var(--verdigris); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; margin-top: .4rem; }
+  .section { margin-bottom: 2rem; }
+  .section h2 { font-size: 1.1rem; color: var(--oxford); margin-bottom: 1rem; display: flex; align-items: center; gap: .5rem; }
+  .section h2 .badge { font-size: .7rem; background: var(--verdigris); color: #fff; padding: .15rem .5rem; border-radius: 10px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  th { background: var(--oxford); color: #fff; padding: .6rem .75rem; text-align: left; font-size: .8rem; }
+  td { padding: .5rem .75rem; border-bottom: 1px solid #eee; font-size: .85rem; }
+  tr:last-child td { border: none; }
+  .bar-chart { display: flex; align-items: flex-end; gap: .5rem; height: 120px; padding: 1rem 0; }
+  .bar { flex: 1; background: var(--verdigris); border-radius: 4px 4px 0 0; min-height: 4px; transition: height .3s; position: relative; }
+  .bar-label { text-align: center; font-size: .7rem; color: #888; margin-top: .3rem; }
+  .bar-value { text-align: center; font-size: .75rem; font-weight: 600; color: var(--oxford); margin-bottom: .2rem; }
+  .loading { display: flex; justify-content: center; padding: 3rem; }
+  .spinner { width: 32px; height: 32px; border: 3px solid #ddd; border-top-color: var(--verdigris); border-radius: 50%; animation: spin .6s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .status-bar { background: var(--card); border-radius: 8px; padding: .75rem 1rem; margin-bottom: 1rem; font-size: .8rem; display: flex; gap: 1rem; flex-wrap: wrap; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .status-bar .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: .4rem; }
+  .status-bar .live { background: #22c55e; }
+  .status-bar .db { background: var(--xanthous); }
+  .status-bar .off { background: #ef4444; }
+  .imports { margin-top: 2rem; }
+  .imports h3 { font-size: .9rem; color: var(--oxford); margin-bottom: .5rem; }
+</style>
+</head>
+<body>
+<div class="hero">
+  <h1>Jersey Mutual Dashboard</h1>
+  <p>Live performance data</p>
+  <div class="controls">
+    <select id="yearSelect"></select>
+    <select id="quarterSelect">
+      <option value="0">Full Year</option>
+      <option value="1">Q1 (Jan–Mar)</option>
+      <option value="2">Q2 (Apr–Jun)</option>
+      <option value="3" selected>Q3 (Jul–Sep)</option>
+      <option value="4">Q4 (Oct–Dec)</option>
+    </select>
+  </div>
+</div>
+<main>
+  <div class="status-bar" id="statusBar"></div>
+  <div class="cards" id="scorecard"></div>
+  <div class="section">
+    <h2>Monthly Sessions <span class="badge" id="ga4Badge">GA4</span></h2>
+    <div id="chartContainer" class="loading"><div class="spinner"></div></div>
+  </div>
+  <div class="section">
+    <h2>Imported Data Sources</h2>
+    <div id="importsContainer"></div>
+  </div>
+</main>
+<script>
+const YEARS = [2024,2025,2026,2027];
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+const yearSel = document.getElementById('yearSelect');
+YEARS.forEach(y => { const o = document.createElement('option'); o.value = y; o.text = y; if (y === 2026) o.selected = true; yearSel.appendChild(o); });
+
+let state = { year: 2026, quarter: 3 };
+
+function load() {
+  state.year = parseInt(yearSel.value);
+  state.quarter = parseInt(document.getElementById('quarterSelect').value);
+  render();
+}
+
+yearSel.onchange = load;
+document.getElementById('quarterSelect').onchange = load;
+
+async function render() {
+  const { year, quarter } = state;
+  document.getElementById('scorecard').innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+  document.getElementById('chartContainer').innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+
+  const [ga4Res, statsRes] = await Promise.all([
+    fetch(`/api/ga4?year=${year}&quarter=${quarter}`).then(r => r.json()),
+    fetch(`/api/stats?year=${year}&quarter=${quarter}`).then(r => r.json()),
+  ]);
+
+  // Status bar
+  const statusBar = document.getElementById('statusBar');
+  statusBar.innerHTML = `
+    <span><span class="dot ${ga4Res.status === 'live' ? 'live' : ga4Res.status === 'db' ? 'db' : 'off'}"></span>GA4: ${ga4Res.status === 'live' ? 'Live' : ga4Res.status === 'db' ? 'From DB' : 'Offline'}</span>
+  `;
+
+  // Scorecard
+  const sc = document.getElementById('scorecard');
+  const ga4Totals = ga4Res.totals || {};
+  sc.innerHTML = `
+    <div class="card"><div class="value">${ga4Totals.sessions?.toLocaleString() || '—'}</div><div class="label">Website Sessions</div><div class="sub">From GA4</div><div class="source">${ga4Res.status === 'live' ? '● Live' : 'Cached'}</div></div>
+    <div class="card"><div class="value">${ga4Totals.users?.toLocaleString() || '—'}</div><div class="label">Unique Users</div><div class="sub">From GA4</div><div class="source">${ga4Res.status === 'live' ? '● Live' : 'Cached'}</div></div>
+    <div class="card"><div class="value">${ga4Totals.pageViews?.toLocaleString() || '—'}</div><div class="label">Page Views</div><div class="sub">From GA4</div><div class="source">${ga4Res.status === 'live' ? '● Live' : 'Cached'}</div></div>
+  `;
+
+  // GA4 badge
+  document.getElementById('ga4Badge').textContent = ga4Res.status === 'live' ? '● Live' : 'Cached';
+
+  // Bar chart
+  const cc = document.getElementById('chartContainer');
+  if (ga4Res.byMonth) {
+    const months = quarter > 0 ? [(quarter-1)*3+1, (quarter-1)*3+2, (quarter-1)*3+3] : [1,2,3,4,5,6,7,8,9,10,11,12];
+    const vals = months.map(m => ({ month: m, sessions: ga4Res.byMonth[m]?.sessions || 0 }));
+    const max = Math.max(...vals.map(v => v.sessions), 1);
+    cc.innerHTML = '<div class="bar-chart">' + vals.map(v => `
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center">
+        <div class="bar-value">${v.sessions || ''}</div>
+        <div class="bar" style="height:${Math.max((v.sessions/max)*100, v.sessions ? 6 : 2)}%"></div>
+        <div class="bar-label">${MONTHS[v.month-1]}</div>
+      </div>
+    `).join('') + '</div>';
+  } else {
+    cc.innerHTML = '<p style="color:#888;text-align:center;padding:2rem">No GA4 data for this period</p>';
+  }
+
+  // Import log
+  const importsRes = await fetch('/api/imports').then(r => r.json());
+  const ic = document.getElementById('importsContainer');
+  if (importsRes.length > 0) {
+    ic.innerHTML = '<table><tr><th>Source</th><th>File</th><th>Rows</th><th>Date</th></tr>' +
+      importsRes.map(i => `<tr><td>${i.source}</td><td>${i.file_name || '—'}</td><td>${i.rows_imported}</td><td>${i.created_at}</td></tr>`).join('') +
+      '</table>';
+  } else {
+    ic.innerHTML = '<p style="color:#888;font-size:.85rem">No imports yet. Run the PDF/email import scripts to populate historical data.</p>';
+  }
+}
+
+render();
+</script>
+</body>
+</html>
