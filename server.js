@@ -116,6 +116,78 @@ async function start() {
     }
   });
 
+  // ── Google Ads endpoint ──
+  app.get('/api/google-ads', async (req, res) => {
+    try {
+      const year = parseInt(req.query.year) || new Date().getFullYear();
+      const quarter = parseInt(req.query.quarter) || 0;
+      const adsKey = process.env.GOOGLE_ADS_CLIENT_JSON;
+
+      if (!adsKey) return res.json({ status: 'no_token', message: 'GOOGLE_ADS_CLIENT_JSON not set' });
+
+      const { OAuth2Client } = require('google-auth-library');
+      const oauth = new OAuth2Client({
+        clientId: process.env.GOOGLE_ADS_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_ADS_CLIENT_SECRET,
+      });
+      oauth.setCredentials({ refresh_token: JSON.parse(adsKey).refresh_token });
+      const token = await oauth.getAccessToken();
+      const customerId = process.env.GOOGLE_ADS_CUSTOMER_ID || '1387152731';
+
+      let startDate, endDate;
+      if (quarter > 0) {
+        startDate = `${year}-${String((quarter-1)*3+1).padStart(2,'0')}-01`;
+        endDate = `${year}-${String(quarter*3).padStart(2,'0')}-${new Date(year, quarter*3, 0).getDate()}`;
+      } else {
+        startDate = `${year}-01-01`; endDate = `${year}-12-31`;
+      }
+
+      const query = `SELECT segments.month, metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions, metrics.average_cpc, metrics.ctr FROM customer WHERE segments.date >= '${startDate}' AND segments.date <= '${endDate}'`;
+
+      const response = await fetch(
+        `https://googleads.googleapis.com/v26/customers/${customerId}/googleAds:searchStream`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token.token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query })
+        }
+      );
+      const data = await response.json();
+      if (!response.ok) return res.status(400).json({ error: data, status: 'api_error' });
+
+      const byMonth = {};
+      let totals = { cost: 0, clicks: 0, impressions: 0, conversions: 0 };
+
+      for (const rowSet of Array.isArray(data) ? data : [data]) {
+        for (const row of rowSet.results || []) {
+          const m = parseInt((row.segments?.month || '').replace('-', ''));
+          const cost = (row.metrics?.costMicros || 0) / 1_000_000;
+          const clicks = row.metrics?.clicks || 0;
+          const imps = row.metrics?.impressions || 0;
+          const conv = row.metrics?.conversions || 0;
+          if (!byMonth[m]) byMonth[m] = { cost: 0, clicks: 0, impressions: 0, conversions: 0 };
+          byMonth[m].cost += cost;
+          byMonth[m].clicks += clicks;
+          byMonth[m].impressions += imps;
+          byMonth[m].conversions += conv;
+          totals.cost += cost; totals.clicks += clicks; totals.impressions += imps; totals.conversions += conv;
+        }
+      }
+
+      // Cache in DB
+      for (const [m, vals] of Object.entries(byMonth)) {
+        db.run(`INSERT OR REPLACE INTO monthly_metrics (year, month, source, metric_key, metric_value) VALUES (?, ?, 'google_ads', 'ad_cost', ?)`, [year, parseInt(m), Math.round(vals.cost * 100) / 100]);
+        db.run(`INSERT OR REPLACE INTO monthly_metrics (year, month, source, metric_key, metric_value) VALUES (?, ?, 'google_ads', 'ad_clicks', ?)`, [year, parseInt(m), vals.clicks]);
+        db.run(`INSERT OR REPLACE INTO monthly_metrics (year, month, source, metric_key, metric_value) VALUES (?, ?, 'google_ads', 'ad_impressions', ?)`, [year, parseInt(m), vals.impressions]);
+        db.run(`INSERT OR REPLACE INTO monthly_metrics (year, month, source, metric_key, metric_value) VALUES (?, ?, 'google_ads', 'ad_conversions', ?)`, [year, parseInt(m), vals.conversions]);
+      }
+
+      res.json({ status: 'live', customerId, byMonth, totals });
+    } catch (e) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   // ── Dashboard stats endpoint ──
   app.get('/api/stats', (req, res) => {
     try {
