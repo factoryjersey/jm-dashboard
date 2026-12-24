@@ -162,8 +162,8 @@ async function start() {
         for (const row of rowSet.results || []) {
           const m = parseInt((row.segments?.month || '').replace('-', ''));
           const cost = (row.metrics?.costMicros || 0) / 1_000_000;
-          const clicks = row.metrics?.clicks || 0;
-          const imps = row.metrics?.impressions || 0;
+          const clicks = parseInt(row.metrics?.clicks) || 0;
+          const imps = parseInt(row.metrics?.impressions) || 0;
           const conv = row.metrics?.conversions || 0;
           if (!byMonth[m]) byMonth[m] = { cost: 0, clicks: 0, impressions: 0, conversions: 0 };
           byMonth[m].cost += cost;

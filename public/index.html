@@ -185,26 +185,35 @@ document.getElementById('et').innerHTML=`<table><tr><th>Metric</th><th class="nu
 <tr><td colspan="4" style="font-size:.6rem;color:#888;padding:.4rem">Source: JMIS Annual Review 2025-26 (Board, 30 Sep 2026)</td></tr></table>`;
 }
 if(state.tab==='web'){
+const ad=await fetch(`/api/google-ads?year=${year}&quarter=${quarter}`).then(r=>r.json());
+const adsLive=ad.status==='live';const adM=ad.byMonth||{};
+const adCost=ad.totals?.cost||0;const adClicks=ad.totals?.clicks||0;const adImps=ad.totals?.impressions||0;
+const adMonths=months.map((m,i)=>{
+const key=`${year}${String(months[i]).padStart(2,'0')}`;const d=adM[key]||{};
+return {cost:d.cost||0,clicks:d.clicks||0,imps:d.impressions||0}
+});
 document.getElementById('webContent').innerHTML=`
 <div class="kpis">
 ${kpi(fmt(sess),null,'','Sessions',mons.join('–'),live?'● Live GA4':'Cached')}
 ${kpi(fmt(pvs),null,'','Page Views','','')}
 ${kpi(fmt(users),null,'','Users','','')}
-${kpi(sr(statsAll,year,'ad_clicks_annual')||'27,361',null,'','Ad Clicks (annual)','','')}
+${kpi(adClicks?fmt(adClicks):'—',null,'','Ad Clicks',mons.join('–'),adsLive?'● Live Ads':'Cached')}
+${kpi(adCost?'£'+fmt(Math.round(adCost)):'—',null,'','Ad Spend',mons.join('–'),'')}
+${kpi(adImps?fmt(adImps):'—',null,'','Ad Impressions',mons.join('–'),'')}
 </div>
 <div class="grid-2">
 <div class="chart-box"><div class="hdr"><h3>Sessions vs Page Views</h3><span class="tag">GA4 · Live</span></div><canvas id="c7"></canvas></div>
-<div class="chart-box"><div class="hdr"><h3>Channel Conversion Rates</h3><span class="tag">Annual Review</span></div><canvas id="c8"></canvas></div>
+<div class="chart-box"><div class="hdr"><h3>Google Ads: Spend & Clicks</h3><span class="tag">● Live</span></div><canvas id="c8"></canvas></div>
 </div>
 <div id="wt"></div>`;
 mc('c7','line',mons,[{label:'Sessions',data:months.map(m=>bm[m]?.sessions||0),borderColor:'rgba(94,184,183,1)',backgroundColor:'rgba(94,184,183,.08)',fill:true,tension:.3},{label:'Page Views',data:months.map(m=>bm[m]?.pageViews||0),borderColor:'rgba(130,174,182,1)',backgroundColor:'rgba(130,174,182,.08)',fill:true,tension:.3}]);
-mc('c8','bar',['Organic','Direct','Paid','All'],[{label:'2025',data:[10.32,3.27,1.90,3.62],backgroundColor:'rgba(94,184,183,.75)',borderRadius:3},{label:'2026',data:[8.26,1.15,0.84,1.73],backgroundColor:'rgba(249,178,51,.75)',borderRadius:3}]);
-document.getElementById('wt').innerHTML=`<table><tr><th>Channel</th><th class="num">2025</th><th class="num">2026</th><th class="num">Chg</th></tr>
-<tr><td>Organic Search</td><td class="num">10.32%</td><td class="num">8.26%</td><td class="num" style="color:#991b1b">−20%</td></tr>
-<tr><td>Direct</td><td class="num">3.27%</td><td class="num">1.15%</td><td class="num" style="color:#991b1b">−65%</td></tr>
-<tr><td>Paid Search</td><td class="num">1.90%</td><td class="num">0.84%</td><td class="num" style="color:#991b1b">−56%</td></tr>
-<tr style="font-weight:700"><td>All Channels</td><td class="num">3.62%</td><td class="num">1.73%</td><td class="num" style="color:#991b1b">−52%</td></tr>
-<tr><td colspan="4" style="font-size:.6rem;color:#888;padding:.4rem">Source: GA4 + Annual Review</td></tr></table>`;
+mc('c8','bar',mons,[{label:'Spend £',data:adMonths.map(d=>Math.round(d.cost)),backgroundColor:'rgba(249,178,51,.85)',borderRadius:3,yAxisID:'y'},{label:'Clicks',data:adMonths.map(d=>d.clicks),backgroundColor:'rgba(94,184,183,.75)',borderRadius:3,yAxisID:'y1'}],{scales:{y:{beginAtZero:true,position:'left',title:{display:true,text:'£',font:{size:9}}},y1:{beginAtZero:true,position:'right',grid:{display:false},title:{display:true,text:'Clicks',font:{size:9}}}}});
+document.getElementById('wt').innerHTML=`<table><tr><th>Metric</th><th class="num">Q3 2026</th><th class="num">Jul</th><th class="num">Aug</th><th class="num">Sep</th></tr>
+<tr><td>Ad Spend</td><td class="num"><strong>£${fmt(Math.round(adCost))}</strong></td>${adMonths.map(d=>`<td class="num">£${Math.round(d.cost)}</td>`).join('')}</tr>
+<tr><td>Clicks</td><td class="num"><strong>${fmt(adClicks)}</strong></td>${adMonths.map(d=>`<td class="num">${fmt(d.clicks)}</td>`).join('')}</tr>
+<tr><td>Impressions</td><td class="num"><strong>${fmt(adImps)}</strong></td>${adMonths.map(d=>`<td class="num">${fmt(d.imps)}</td>`).join('')}</tr>
+<tr><td>CPC</td><td class="num"><strong>£${(adCost/adClicks||0).toFixed(2)}</strong></td>${adMonths.map(d=>`<td class="num">£${(d.cost/d.clicks||0).toFixed(2)}</td>`).join('')}</tr>
+<tr><td colspan="5" style="font-size:.6rem;color:#888;padding:.4rem">Source: Google Ads API v26 · Customer 138-715-2731</td></tr></table>`;
 }
 if(state.tab==='spend'){
 const spendYs=[2021,2022,2024,2025,2026];const sd=spendYs.map(y=>sr(statsAll,y,'media_spend_annual')||0);const t26=sd[4];
@@ -234,6 +243,7 @@ document.getElementById('sourcesContent').innerHTML=`
 <div style="font-size:.7rem;color:#888;padding:.4rem .5rem;background:var(--card);border-radius:var(--radius);margin-bottom:.6rem;box-shadow:var(--shadow)">Updated ${new Date().toISOString().slice(0,10)} · Toggle Compare for period-over-period</div>
 <table><tr><th>Source</th><th>Type</th><th>Data</th><th>Status</th></tr>
 <tr><td>Google Analytics 4</td><td>Live API</td><td>Sessions, users, page views</td><td><span class="badge badge-g">● Live</span></td></tr>
+<tr><td>Google Ads</td><td>Live API</td><td>Spend, clicks, impressions, conversions</td><td><span class="badge badge-g">● Live</span></td></tr>
 <tr><td>Typeform</td><td>API</td><td>Application submissions</td><td><span class="badge ${tf.status==='ok'?'badge-g':'badge-y'}">${tf.status==='ok'?'● Live':'Needs deploy'}</span></td></tr>
 <tr><td>Annual Review 2025-26</td><td>PDF</td><td>Enquiries, budget, conversion</td><td><span class="badge badge-g">✓ Imported</span></td></tr>
 <tr><td>Historical Bills 2021–2025</td><td>PDFs</td><td>274 invoices, £245,798</td><td><span class="badge badge-g">✓ Imported</span></td></tr>
