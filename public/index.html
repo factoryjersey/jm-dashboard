@@ -89,7 +89,7 @@ tr:last-child td{border:none}
 <script>
 const YRS=[2019,2020,2021,2022,2023,2024,2025,2026,2027],MOS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const ys=document.getElementById('yearSelect');YRS.forEach(y=>{const o=document.createElement('option');o.value=y;o.text=y;if(y===2026)o.selected=true;ys.appendChild(o)});
-const charts={};let state={year:2026,quarter:3,cmp:false,cmpType:'qoq'};
+const charts={};let state={year:2026,quarter:3,cmp:false,cmpType:'qoq',tab:'overview'};
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
 document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
 document.getElementById('tab-'+t.dataset.tab).classList.add('active');
