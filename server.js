@@ -43,24 +43,22 @@ async function start() {
         endDate = `${year}-12-31`;
       }
 
-      const response = await fetch(
+      // Monthly data
+      const monthlyPayload = {
+        dateRanges: [{ startDate, endDate }],
+        metrics: [{ name: 'sessions' }, { name: 'totalUsers' }, { name: 'screenPageViews' }],
+        dimensions: [{ name: 'month' }],
+      };
+      const monthlyResp = await fetch(
         `https://analyticsdata.googleapis.com/v1beta/properties/${process.env.GA4_PROPERTY_ID || '360955693'}:runReport`,
-        {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token.token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            dateRanges: [{ startDate, endDate }],
-            metrics: [{ name: 'sessions' }, { name: 'totalUsers' }, { name: 'screenPageViews' }],
-            dimensions: [{ name: 'month' }],
-          })
-        }
+        { method: 'POST', headers: { Authorization: `Bearer ${token.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(monthlyPayload) }
       );
-      const data = await response.json();
-      if (!response.ok) return res.status(400).json({ error: data });
+      const monthlyData = await monthlyResp.json();
+      if (!monthlyResp.ok) return res.status(400).json({ error: monthlyData });
 
       const byMonth = {};
       let totalSessions = 0, totalUsers = 0, totalPageViews = 0;
-      for (const row of data.rows || []) {
+      for (const row of monthlyData.rows || []) {
         const m = parseInt(row.dimensionValues[0].value);
         const sessions = parseInt(row.metricValues[0].value) || 0;
         const users = parseInt(row.metricValues[1].value) || 0;
@@ -71,7 +69,32 @@ async function start() {
         db.run(`INSERT OR REPLACE INTO monthly_metrics (year, month, source, metric_key, metric_value) VALUES (?, ?, 'ga4', ?, ?)`, [year, m, 'users', users]);
         db.run(`INSERT OR REPLACE INTO monthly_metrics (year, month, source, metric_key, metric_value) VALUES (?, ?, 'ga4', ?, ?)`, [year, m, 'pageViews', pageViews]);
       }
-      res.json({ status: 'live', byMonth, totals: { sessions: totalSessions, users: totalUsers, pageViews: totalPageViews } });
+
+      // Source/medium breakdown
+      let sources = [];
+      try {
+        const sourcePayload = {
+          dateRanges: [{ startDate, endDate }],
+          dimensions: [{ name: 'sessionSource' }, { name: 'sessionMedium' }],
+          metrics: [{ name: 'sessions' }, { name: 'totalUsers' }],
+          limit: 20,
+        };
+        const sourceResp = await fetch(
+          `https://analyticsdata.googleapis.com/v1beta/properties/${process.env.GA4_PROPERTY_ID || '360955693'}:runReport`,
+          { method: 'POST', headers: { Authorization: `Bearer ${token.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(sourcePayload) }
+        );
+        const sourceData = await sourceResp.json();
+        if (sourceResp.ok) {
+          sources = (sourceData.rows || []).map(r => ({
+            source: r.dimensionValues[0].value,
+            medium: r.dimensionValues[1].value,
+            sessions: parseInt(r.metricValues[0].value) || 0,
+            users: parseInt(r.metricValues[1].value) || 0,
+          }));
+        }
+      } catch (e) { /* source breakdown non-critical */ }
+
+      res.json({ status: 'live', byMonth, sources, totals: { sessions: totalSessions, users: totalUsers, pageViews: totalPageViews } });
     } catch (e) {
       res.status(500).json({ error: e.message });
     }

@@ -213,7 +213,20 @@ document.getElementById('wt').innerHTML=`<table><tr><th>Metric</th><th class="nu
 <tr><td>Clicks</td><td class="num"><strong>${fmt(adClicks)}</strong></td>${adMonths.map(d=>`<td class="num">${fmt(d.clicks)}</td>`).join('')}</tr>
 <tr><td>Impressions</td><td class="num"><strong>${fmt(adImps)}</strong></td>${adMonths.map(d=>`<td class="num">${fmt(d.imps)}</td>`).join('')}</tr>
 <tr><td>CPC</td><td class="num"><strong>£${(adCost/adClicks||0).toFixed(2)}</strong></td>${adMonths.map(d=>`<td class="num">£${(d.cost/d.clicks||0).toFixed(2)}</td>`).join('')}</tr>
-<tr><td colspan="5" style="font-size:.6rem;color:#888;padding:.4rem">Source: Google Ads API v26 · Customer 138-715-2731</td></tr></table>`;
+<tr><td colspan="5" style="font-size:.6rem;color:#888;padding:.4rem">Source: Google Ads API v26 · Customer 138-715-2731</td></tr></table>
+<div style="margin-top:.6rem"><div class="chart-box"><div class="hdr"><h3>Traffic Sources</h3><span class="tag">GA4 · Live</span></div><canvas id="c9" style="max-height:250px"></canvas></div></div>
+<div id="st2"></div>`;
+// Traffic sources from GA4
+const srcs = ga4.sources || [];
+const topSrcs = srcs.filter(s => s.sessions > 10).sort((a,b) => b.sessions - a.sessions);
+const srcLabels = topSrcs.map(s => s.source === '(direct)' ? 'Direct' : s.source + '/' + s.medium);
+const srcData = topSrcs.map(s => s.sessions);
+if (srcLabels.length) {
+  mc('c9','doughnut',srcLabels,[{data:srcData,backgroundColor:['rgba(94,184,183,.85)','rgba(249,178,51,.85)','rgba(130,174,182,.7)','rgba(20,42,69,.7)','rgba(94,184,183,.5)','rgba(249,178,51,.5)','rgba(130,174,182,.4)'],borderWidth:0}],{plugins:{legend:{position:'bottom',labels:{padding:6,font:{size:9}}}}});
+}
+document.getElementById('st2').innerHTML=`<table><tr><th>Source</th><th class="num">Sessions</th><th class="num">Users</th><th class="num">%</th></tr>
+${topSrcs.map(s => `<tr><td>${s.source === '(direct)' ? '🔗 Direct' : s.source + ' / ' + s.medium}</td><td class="num">${fmt(s.sessions)}</td><td class="num">${fmt(s.users)}</td><td class="num">${(s.sessions/srcs.reduce((a,x)=>a+x.sessions,0)*100).toFixed(1)}%</td></tr>`).join('')}
+<tr><td colspan="4" style="font-size:.6rem;color:#888;padding:.4rem">Source: GA4 · Top sources (>10 sessions) · ${year} Q${quarter}</td></tr></table>`;
 }
 if(state.tab==='spend'){
 const spendYs=[2021,2022,2024,2025,2026];const sd=spendYs.map(y=>sr(statsAll,y,'media_spend_annual')||0);const t26=sd[4];
@@ -224,12 +237,12 @@ ${kpi('£'+fmt(sd.slice(0,4).reduce((a,b)=>a+b,0)),null,'xanthous','2021–2025 
 ${kpi(spendYs.length+' yrs',null,'moonstone','Data Coverage','274 invoices','')}
 </div>
 <div class="grid-2">
-<div class="chart-box"><div class="hdr"><h3>Annual Media Spend</h3><span class="tag">Verified</span></div><canvas id="c9"></canvas></div>
-<div class="chart-box"><div class="hdr"><h3>Budget vs Actual (FY25/26)</h3><span class="tag">Annual Review</span></div><canvas id="c10"></canvas></div>
+<div class="chart-box"><div class="hdr"><h3>Annual Media Spend</h3><span class="tag">Verified</span></div><canvas id="c10"></canvas></div>
+<div class="chart-box"><div class="hdr"><h3>Budget vs Actual (FY25/26)</h3><span class="tag">Annual Review</span></div><canvas id="c11"></canvas></div>
 </div>
 <div id="st"></div>`;
-mc('c9','bar',spendYs.map(String),[{label:'Media Spend',data:sd,backgroundColor:sd.map(v=>v>80000?'rgba(249,178,51,.85)':v>40000?'rgba(94,184,183,.75)':'rgba(130,174,182,.65)'),borderRadius:4}],{plugins:{legend:{display:false}}});
-mc('c10','bar',['Agency','Advertising','Sponsorship','CSR','Total'],[{label:'Budget',data:[40000,90000,25000,10000,165000],backgroundColor:'rgba(130,174,182,.45)',borderRadius:3},{label:'Actual',data:[39575,58651,15550,15036,128812],backgroundColor:'rgba(94,184,183,.75)',borderRadius:3},{label:'Proposed',data:[40000,81000,15000,29000,165000],backgroundColor:'rgba(249,178,51,.75)',borderRadius:3}]);
+mc('c10','bar',spendYs.map(String),[{label:'Media Spend',data:sd,backgroundColor:sd.map(v=>v>80000?'rgba(249,178,51,.85)':v>40000?'rgba(94,184,183,.75)':'rgba(130,174,182,.65)'),borderRadius:4}],{plugins:{legend:{display:false}}});
+mc('c11','bar',['Agency','Advertising','Sponsorship','CSR','Total'],[{label:'Budget',data:[40000,90000,25000,10000,165000],backgroundColor:'rgba(130,174,182,.45)',borderRadius:3},{label:'Actual',data:[39575,58651,15550,15036,128812],backgroundColor:'rgba(94,184,183,.75)',borderRadius:3},{label:'Proposed',data:[40000,81000,15000,29000,165000],backgroundColor:'rgba(249,178,51,.75)',borderRadius:3}]);
 document.getElementById('st').innerHTML=`<table><tr><th>Year</th><th class="num">Invoices</th><th class="num">Total</th><th>Source</th></tr>
 <tr><td>2021</td><td class="num">20</td><td class="num">£14,752</td><td>Drive PDFs (Oct–Dec)</td></tr>
 <tr><td>2022</td><td class="num">148</td><td class="num">£113,595</td><td>Drive PDFs (full year)</td></tr>
@@ -237,6 +250,7 @@ document.getElementById('st').innerHTML=`<table><tr><th>Year</th><th class="num"
 <tr><td>2025</td><td class="num">73</td><td class="num">£51,774</td><td>Drive PDFs (partial)</td></tr>
 <tr><td>2026</td><td class="num">30+</td><td class="num">£${fmt(t26)}</td><td>Verified (Wolff)</td></tr>
 <tr><td colspan="4" style="font-size:.6rem;color:#888;padding:.4rem">274 invoices · 2023 data in JMIS reports folder</td></tr></table>`;
+}
 }
 if(state.tab==='sources'){
 document.getElementById('sourcesContent').innerHTML=`
