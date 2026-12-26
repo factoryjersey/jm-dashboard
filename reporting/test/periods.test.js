@@ -76,6 +76,17 @@ test('the average since January 2021 leaves out earlier periods and needs a year
   assert.equal(x.sinceStart(M('2022-02'), 'ad_clicks'), null);
 });
 
+test('the year before Factory is a baseline only when all 12 months are held', () => {
+  const years = (metric, a, b, c) => [...run('2020-01', 12, metric, () => a), ...run('2021-01', 12, metric, () => b), ...run('2022-01', 12, metric, () => c)];
+  const x = model({ ...base, metrics: [...years('quotes_issued', 20, 10, 30), ...years('strike_rate', 40, 50, 55), ...years('ad_clicks', 1, 1, 1).slice(1)] }, '2026-12-26');
+  const g = x.growth('quotes_issued');
+  assert.deepEqual([g.before, g.first.value, g.change, g.onBefore], [240, 120, 200, 50]);
+  assert.deepEqual([x.growth('strike_rate').before, x.growth('strike_rate').onBefore], [40, 15]);
+  assert.equal(x.growth('ad_clicks').before, null);
+  assert.deepEqual(x.yearly('quotes_issued')[0], { year: 2020, months: 12, value: 20 });
+  assert.equal(x.yearly('ad_clicks')[0].year, 2021);
+});
+
 test('growth compares the first full year with the latest, and never overlaps them', () => {
   const d = { ...base, metrics: [...run('2021-03', 12, 'applications', () => 10), ...run('2025-01', 14, 'applications', i => i < 2 ? 99 : 15), ...run('2025-01', 20, 'contacts', () => 1),
     ...run('2021-01', 12, 'quotes_issued', () => 10), ...run('2021-01', 12, 'strike_rate', () => 40), ...run('2022-01', 12, 'quotes_issued', () => 10), ...run('2022-01', 12, 'strike_rate', () => 50)] };

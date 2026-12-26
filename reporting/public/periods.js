@@ -47,6 +47,7 @@ export const SALES = ['premium_invited', 'renewals_invited', 'renewals_secured',
 export const ROUTES = ['route_total', 'route_referral', 'route_digital', 'route_offline', 'route_other'];
 // Factory started working with Jersey Mutual in January 2021.
 export const START = '2021-01-01';
+const BEFORE = addMonths(START, -12); // the year before, as a baseline
 // A period is offered once either of these is held for it.
 const ANCHORS = ['applications', 'quotes_issued'];
 export const isDifference = metric => metric in WEIGHTED || NET.includes(metric);
@@ -132,18 +133,26 @@ export function model(data, now) {
     return { change: gap(a.value, average, metric), average, periods: past.length, from: past[0] };
   }
 
+  // The whole year before Factory began, only where all 12 months are held.
+  function yearBefore(metric) {
+    const list = held(metric, BEFORE, addMonths(START, -1));
+    return list.length === 12 ? together(list, metric) : null;
+  }
+
   // The first 12 months in a row with complete figures since the start, against the latest 12.
   // Whole years on both sides, so the season does not matter.
   function growth(metric) {
     const list = held(metric, START, thisMonth), runs = list.filter((m, i) => list[i + 11] === addMonths(m, 11));
     if (!runs.length) return null;
     const [first, last] = [runs[0], runs.at(-1)].map(from => ({ from, to: addMonths(from, 11), value: together(Array.from({ length: 12 }, (_, i) => addMonths(from, i)), metric) }));
-    return last.from > first.to ? { first, last, change: gap(last.value, first.value, metric) } : null;
+    const before = yearBefore(metric);
+    return last.from > first.to ? { before, first, last, change: gap(last.value, first.value, metric), onBefore: before == null ? null : gap(last.value, before, metric) } : null;
   }
 
-  // Each calendar year since the start: the average month for counts, the year's rate for rates.
+  // Each calendar year since the start, after the year before it where that is held whole: the average month for counts, the year's rate for rates.
   function yearly(metric) {
-    const out = [];
+    const out = [], before = yearBefore(metric);
+    if (before != null) out.push({ year: +BEFORE.slice(0, 4), months: 12, value: isRate(metric) ? before : before / 12 });
     for (let y = +START.slice(0, 4); y <= +thisMonth.slice(0, 4); y++) {
       const list = held(metric, `${y}-01-01`, `${y}-12-01`), v = list.length ? together(list, metric) : null;
       out.push({ year: y, months: list.length, value: v == null ? null : isRate(metric) ? v : v / list.length });

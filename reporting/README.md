@@ -52,6 +52,6 @@ allows five tries. Only `ALLOWED_EMAILS` are sent one; the page answers the same
 
 Factory began work in January 2021 (`START` in `public/periods.js`). Each figure is compared with
 the average of every complete period from then up to the one before it, once there is a year of them.
-The "Since 2021" view sets the first 12 complete months in a row against the latest 12. Counts from
+The "Since 2021" view sets the first 12 complete months in a row against the latest 12, with 2020 as the year before where all 12 months are held. Counts from
 the previous website's form are `annual` rows with section `old_form`. They are only mentioned in the
 notes, because no full monthly record has been found.

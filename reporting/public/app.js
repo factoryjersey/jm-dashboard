@@ -310,18 +310,29 @@ function yearChart(k) {
   if (pts.every(q => q.a.value == null)) return '';
   return `<section><h2>${METRICS[k].name}</h2><p class="sub">${rated ? 'For each year as a whole.' : 'Average month in each year.'}</p>${bars(`year-${k}`, pts, METRICS[k].f)}${pts.some(q => q.a.status === 'partial') ? '<p class="after">Dashed bars cover only part of the year.</p>' : ''}</section>`;
 }
+// How enquiries reached Jersey Mutual, for each year the monthly reports cover in full.
+function routeYears() {
+  const rows = ROUTES.filter(k => k !== 'route_total').map(k => [k, M.yearly(k).filter(y => y.months === 12)]);
+  const years = rows[0][1].map(y => y.year), total = y => Math.round(y.value * 12);
+  if (years.length < 2 || rows.some(([, ys]) => ys.length !== years.length)) return '';
+  return `<section><h2>How enquiries arrived</h2><p class="sub">Enquiries that led to a quote, as Jersey Mutual logged them. Digital includes the previous website and social media. The log ends in January 2024.</p><div class="scroll"><table>
+    <thead><tr><th>Route</th>${years.map(y => `<th class="n">${y}${y < +START.slice(0, 4) ? ', before Factory' : ''}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(([k, ys]) => `<tr><th scope="row">${METRICS[k].name}</th>${ys.map(y => `<td class="n">${num(total(y))}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
+}
 function since() {
   const span12 = g => `${monthLabel(g.from)} to ${monthLabel(g.to)}`, rows = Object.keys(METRICS).filter(k => !ROUTES.includes(k)).map(k => [k, M.growth(k)]).filter(([, g]) => g?.change != null);
   const old = data.annual.filter(a => a.section === 'old_form');
   const waiting = Object.keys(METRICS).filter(k => !ROUTES.includes(k) && !rows.some(r => r[0] === k) && M.yearly(k).some(y => y.months)).map(k => METRICS[k].name.toLowerCase());
   return `<h1>Since January 2021</h1><p class="lede">How each measure has moved since Factory started working with Jersey Mutual.</p>
-    <section><h2>First 12 months against the latest 12</h2><p class="sub">Each side is 12 months in a row with complete figures, so the time of year does not affect the comparison. Measures start when records do.</p><div class="scroll"><table>
-    <thead><tr><th>Measure</th><th class="n">First 12 months</th><th class="n">Latest 12 months</th><th class="n">Change</th></tr></thead>
-    <tbody>${rows.map(([k, g]) => `<tr><th scope="row">${METRICS[k].name}</th><td class="n">${METRICS[k].f(g.first.value)}<small>${span12(g.first)}</small></td><td class="n">${METRICS[k].f(g.last.value)}<small>${span12(g.last)}</small></td><td class="n"><b class="${tone(k, g.change)}">${moved(k, g.change)}</b></td></tr>`).join('')}</tbody></table></div>
+    <section><h2>First 12 months against the latest 12</h2><p class="sub">Each side is 12 months in a row with complete figures, so the time of year does not affect the comparison. Measures start when records do. 2020 is the year before Factory started, where Jersey Mutual kept a record.</p><div class="scroll"><table>
+    <thead><tr><th>Measure</th><th class="n">2020, before Factory</th><th class="n">First 12 months</th><th class="n">Latest 12 months</th><th class="n">Latest on first</th><th class="n">Latest on 2020</th></tr></thead>
+    <tbody>${rows.map(([k, g]) => `<tr><th scope="row">${METRICS[k].name}</th><td class="n">${g.before == null ? '–' : METRICS[k].f(g.before)}</td><td class="n">${METRICS[k].f(g.first.value)}<small>${span12(g.first)}</small></td><td class="n">${METRICS[k].f(g.last.value)}<small>${span12(g.last)}</small></td><td class="n"><b class="${tone(k, g.change)}">${moved(k, g.change)}</b></td><td class="n">${g.onBefore == null ? '–' : `<b class="${tone(k, g.onBefore)}">${moved(k, g.onBefore)}</b>`}</td></tr>`).join('')}</tbody></table></div>
     ${waiting.length ? `<p class="after">Not enough history yet for two separate years: ${waiting.join(', ')}.</p>` : ''}</section>
+    ${routeYears()}
     <div class="two">${YEARLY.map(yearChart).join('')}</div>
     <div class="notes"><h2>About these figures</h2><ul>${[
       'Online applications are counted by Typeform from May 2023.' + (old.length ? ` The previous website had its own enquiry form. The monthly reports give ${old.map(a => `${num(a.value)} for ${a.line}`).join(', ')}. That was a different form with no full monthly record here, so it is not joined to the Typeform line.` : ''),
+      'There were no Typeform applications in 2020, so online applications have no 2020 figure. The 2020 column holds quotes from every route and what came of them, from Jersey Mutual’s own log.',
       'Quotes issued cover every route, not just online. Jersey Mutual moved to a new system in March 2024. Earlier quote figures come from a log kept by hand, so part of any change may come from how quotes were counted.',
       'Jersey Mutual paused new business in November and December 2023 to handle Storm Ciarán claims. Those months are inside the first 12 for online applications, so growth there looks larger than it would against a normal year.',
       'Months without complete figures are left out of the yearly averages.',
