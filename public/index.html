@@ -2,245 +2,168 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>JM · Performance Dashboard</title>
+<title>JM · Performance</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--oxford:#142a45;--verdigris:#5eb8b7;--xanthous:#f9b233;--moonstone:#82aeb6;--bg:#f2f4f8;--card:#fff;--radius:12px;--shadow:0 1px 4px rgba(0,0,0,.07)}
+:root{--oxford:#142a45;--verdigris:#5eb8b7;--xanthous:#f9b233;--moonstone:#82aeb6;--bg:#f2f4f8;--card:#fff;--radius:14px;--shadow:0 2px 8px rgba(0,0,0,.06)}
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Inter',sans-serif;background:var(--bg);color:#1a1a2e;font-size:15px;line-height:1.6}
-.hero{background:var(--oxford);color:#fff;position:sticky;top:0;z-index:100}
-.hero-inner{max-width:1480px;margin:0 auto;padding:1rem 1.5rem}
-.hero-top{display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap}
-.hero h1{font-size:1.25rem;font-weight:700;letter-spacing:-.3px}
-.hero h1 span{color:var(--verdigris)}
-.hero .sub{font-size:.75rem;opacity:.55;margin-top:2px}
-.controls{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
-.controls select{padding:.35rem .6rem;border-radius:6px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.08);color:#fff;font-size:.75rem;cursor:pointer;font-family:'Inter',sans-serif;appearance:none}
-.controls select option{color:#333;background:#fff}
-.period-toggle{display:flex;gap:0;background:rgba(255,255,255,.08);border-radius:6px;padding:3px}
-.period-toggle button{padding:.3rem .65rem;font-size:.7rem;cursor:pointer;border:none;background:none;color:rgba(255,255,255,.5);font-family:'Inter',sans-serif;border-radius:5px;font-weight:500}
-.period-toggle button.active{background:rgba(255,255,255,.15);color:#fff}
-.tabs{display:flex;gap:0;margin-top:.5rem;border-bottom:1px solid rgba(255,255,255,.08)}
-.tab{padding:.5rem 1rem;font-size:.75rem;cursor:pointer;opacity:.5;border-bottom:2px solid transparent;transition:all .2s;color:#fff;background:none;font-family:'Inter',sans-serif;font-weight:500;border-top:none;border-left:none;border-right:none}
-.tab:hover{opacity:.8}.tab.active{opacity:1;border-bottom-color:var(--verdigris)}
-main{max-width:1480px;margin:0 auto;padding:1.25rem 1.5rem}
-.tab-content{display:none}.tab-content.active{display:block}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.85rem;margin-bottom:1.25rem}
-.kpi{background:var(--card);border-radius:var(--radius);padding:1rem 1.1rem;box-shadow:var(--shadow)}
-.kpi .val{font-size:1.6rem;font-weight:800;color:var(--oxford);letter-spacing:-.5px;line-height:1.2}
-.kpi .row{display:flex;justify-content:space-between;align-items:center}
-.kpi .chg{font-size:.65rem;font-weight:600;padding:.15rem .4rem;border-radius:5px;white-space:nowrap}
-.chg-up{color:#166534;background:#dcfce7}.chg-down{color:#991b1b;background:#fee2e2}.chg-flat{color:#854d0e;background:#fef9c3}
-.kpi .lbl{font-size:.7rem;font-weight:500;color:#666;margin-top:.2rem}
-.kpi .src{font-size:.55rem;text-transform:uppercase;letter-spacing:.6px;color:#aaa;margin-top:.2rem;font-weight:600}
-.section{margin-bottom:1.25rem}
-.section h2{font-size:.85rem;font-weight:600;color:var(--oxford);margin-bottom:.6rem;letter-spacing:-.2px}
-.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.25rem}
-.chart-box{background:var(--card);border-radius:var(--radius);padding:1rem 1.1rem;box-shadow:var(--shadow)}
-.chart-box .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem}
-.chart-box .hd h3{font-size:.75rem;color:var(--oxford);font-weight:600}
-.chart-box .hd .tag{font-size:.55rem;text-transform:uppercase;letter-spacing:.5px;color:#999;font-weight:600}
-.chart-box canvas{max-height:220px;max-width:100%}
-table{width:100%;border-collapse:collapse;background:var(--card);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);font-size:.7rem}
-th{background:var(--oxford);color:#fff;padding:.45rem .6rem;text-align:left;font-weight:600;font-size:.6rem;letter-spacing:.2px}
-td{padding:.35rem .6rem;border-bottom:1px solid #eee}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:#1a1a2e;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.hero{background:var(--oxford);color:#fff;position:sticky;top:0;z-index:100;border-bottom:1px solid rgba(255,255,255,.06)}
+.inner{max-width:1360px;margin:0 auto;padding:.8rem 1.5rem}
+.top{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+.hero h1{font-size:1.1rem;font-weight:700;letter-spacing:-.3px}
+.hero h1 span{color:var(--verdigris);font-weight:400}
+.hero .sub{font-size:.7rem;opacity:.5;margin-top:1px}
+.ctrls{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.ctrls select{padding:.3rem .5rem;border-radius:6px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.08);color:#fff;font-size:.7rem;cursor:pointer;font-family:'Inter',sans-serif;appearance:none}
+.ctrls select option{color:#333;background:#fff}
+.cg{display:flex;background:rgba(255,255,255,.08);border-radius:6px;padding:2px}
+.cg button{padding:.25rem .55rem;font-size:.65rem;cursor:pointer;border:none;background:none;color:rgba(255,255,255,.5);font-family:'Inter',sans-serif;border-radius:5px;font-weight:500}
+.cg button.act{background:rgba(255,255,255,.15);color:#fff}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:.4rem}
+main{max-width:1360px;margin:0 auto;padding:1.25rem 1.5rem}
+.kr{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:.75rem;margin-bottom:1.25rem}
+.k{background:var(--card);border-radius:var(--radius);padding:1rem 1.1rem;box-shadow:var(--shadow)}
+.k .v{font-size:1.5rem;font-weight:800;color:var(--oxford);letter-spacing:-.4px;line-height:1.2}
+.k .t{display:flex;justify-content:space-between;align-items:flex-start}
+.k .c{font-size:.6rem;font-weight:600;padding:.12rem .35rem;border-radius:5px;white-space:nowrap;margin-left:.3rem}
+.cu{color:#166534;background:#dcfce7}.cd{color:#991b1b;background:#fee2e2}.cf{color:#854d0e;background:#fef9c3}
+.k .l{font-size:.65rem;font-weight:500;color:#777;margin-top:.15rem;line-height:1.3}
+.k .s{font-size:.5rem;text-transform:uppercase;letter-spacing:.6px;color:#bbb;margin-top:.2rem;font-weight:600}
+.s{margin-bottom:1.5rem}
+.sh{display:flex;justify-content:space-between;align-items:center;margin-bottom:.6rem}
+.sh h2{font-size:.8rem;font-weight:600;color:var(--oxford);letter-spacing:-.15px}
+.sh .tag{font-size:.55rem;text-transform:uppercase;letter-spacing:.5px;color:#999;font-weight:600}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem}
+.cx{background:var(--card);border-radius:var(--radius);padding:1rem;box-shadow:var(--shadow)}
+.cx canvas{max-height:220px;max-width:100%}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);font-size:.65rem}
+th{background:var(--oxford);color:#fff;padding:.4rem .55rem;text-align:left;font-weight:600;font-size:.55rem;letter-spacing:.2px;text-transform:uppercase}
+td{padding:.3rem .55rem;border-bottom:1px solid #f0f0f0}
 tr:last-child td{border:none}
-.num{text-align:right;font-variant-numeric:tabular-nums}
-.loading{display:flex;justify-content:center;padding:3rem}
-.spinner{width:24px;height:24px;border:3px solid #e0e0e0;border-top-color:var(--verdigris);border-radius:50%;animation:spin .6s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-@media(max-width:900px){.grid-2{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.l{display:flex;justify-content:center;padding:3rem}
+.sp{width:22px;height:22px;border:3px solid #e0e0e0;border-top-color:var(--verdigris);border-radius:50%;animation:s .6s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+@media(max-width:900px){.g2{grid-template-columns:1fr}.kr{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
-<div class="hero"><div class="hero-inner">
-<div class="hero-top">
-<div><h1>Jersey Mutual <span>·</span> Performance</h1><div class="sub">Marketing · Spend · Enquiries</div></div>
-<div class="controls">
-<select id="yearSelect"></select>
-<select id="quarterSelect"><option value="0">Year</option><option value="1">Q1</option><option value="2">Q2</option><option value="3" selected>Q3</option><option value="4">Q4</option></select>
-<div class="period-toggle"><button id="cmpQoq" class="active">QoQ</button><button id="cmpYoY">YoY</button></div>
-<span id="dot" style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#22c55e"></span>
-</div></div>
-<div class="tabs">
-<button class="tab active" data-tab="overview">Overview</button>
-<button class="tab" data-tab="enquiries">Enquiries</button>
-<button class="tab" data-tab="web">Web & Ads</button>
-<button class="tab" data-tab="spend">Spend</button>
-</div></div></div>
-<main>
-<div class="tab-content active" id="tab-overview"><div id="ovContent" class="loading"><div class="spinner"></div></div></div>
-<div class="tab-content" id="tab-enquiries"><div id="enqContent" class="loading"><div class="spinner"></div></div></div>
-<div class="tab-content" id="tab-web"><div id="webContent" class="loading"><div class="spinner"></div></div></div>
-<div class="tab-content" id="tab-spend"><div id="spendContent" class="loading"><div class="spinner"></div></div></div>
-</main>
+<div class="hero"><div class="inner">
+<div class="top">
+<div><h1>Jersey Mutual <span>·</span> Performance</h1><div class="sub">Marketing · Spend · Enquiries · Live Data</div></div>
+<div class="ctrls">
+<select id="ys"></select>
+<select id="qs"><option value="0">Year</option><option value="1">Q1</option><option value="2">Q2</option><option value="3" selected>Q3</option><option value="4">Q4</option></select>
+<div class="cg"><button id="cy" class="act">YoY</button><button id="cq">QoQ</button></div>
+<span class="dot" id="dot"></span>
+</div></div></div></div>
+<main><div id="app" class="l"><div class="sp"></div></div></main>
 <script>
-const YRS=[2019,2020,2021,2022,2023,2024,2025,2026],MOS={1:'Jan',2:'Feb',3:'Mar',4:'Apr',5:'May',6:'Jun',7:'Jul',8:'Aug',9:'Sep',10:'Oct',11:'Nov',12:'Dec'};
-const ys=document.getElementById('yearSelect');
-YRS.forEach(y=>{const o=document.createElement('option');o.value=y;o.text=y;if(y===2026)o.selected=true;ys.appendChild(o)});
-const charts={};let state={year:2026,quarter:3,cmp:'qoq',tab:'overview'};
-document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
-document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
-document.getElementById('tab-'+t.dataset.tab).classList.add('active');
-document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===t));
-state.tab=t.dataset.tab;render()}));
-document.getElementById('cmpQoq').onclick=function(){state.cmp='qoq';document.getElementById('cmpQoq').classList.add('active');document.getElementById('cmpYoY').classList.remove('active');render()};
-document.getElementById('cmpYoY').onclick=function(){state.cmp='yoy';document.getElementById('cmpYoY').classList.add('active');document.getElementById('cmpQoq').classList.remove('active');render()};
-function load(){state.year=parseInt(ys.value);state.quarter=parseInt(document.getElementById('quarterSelect').value);render()}
-ys.onchange=load;document.getElementById('quarterSelect').onchange=load;
-function dc(id){if(charts[id]){charts[id].destroy();delete charts[id]}}
-function mc(id,type,labels,datasets,opts){
-dc(id);var ctx=document.getElementById(id);if(!ctx)return;
-var cfg={type:type,data:{labels:labels,datasets:datasets.map(function(d){return Object.assign({},d,{borderWidth:1.5,borderRadius:3,pointRadius:1.5,pointHoverRadius:3})})}};
+var YS=[2019,2020,2021,2022,2023,2024,2025,2026],MS={1:'Jan',2:'Feb',3:'Mar',4:'Apr',5:'May',6:'Jun',7:'Jul',8:'Aug',9:'Sep',10:'Oct',11:'Nov',12:'Dec'};
+var ys=document.getElementById('ys');YS.forEach(function(y){var o=document.createElement('option');o.value=y;o.text=y;if(y===2026)o.selected=true;ys.appendChild(o)});
+var ch={},st={year:2026,quarter:3,cmp:'yoy'};
+function dc(i){if(ch[i]){ch[i].destroy();delete ch[i]}}
+function mc(i,t,l,ds,o){
+dc(i);var c=document.getElementById(i);if(!c)return;
+var cfg={type:t,data:{labels:l,datasets:ds.map(function(d){return Object.assign({},d,{borderWidth:1.5,borderRadius:3,pointRadius:1.5,pointHoverRadius:3})})}};
 cfg.options=Object.assign({responsive:true,maintainAspectRatio:false,interaction:{intersect:false,mode:'index'},
-plugins:{legend:{display:datasets.length>1,position:'bottom',labels:{boxWidth:10,padding:6,font:{size:10,family:'Inter'}}},
+plugins:{legend:{display:ds.length>1,position:'bottom',labels:{boxWidth:10,padding:6,font:{size:10,family:'Inter'}}},
 tooltip:{backgroundColor:'rgba(20,42,69,.95)',titleFont:{size:11},bodyFont:{size:10},padding:8,cornerRadius:6}},
-scales:{y:{beginAtZero:true,grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:10,family:'Inter'}}},x:{grid:{display:false},ticks:{font:{size:10,family:'Inter'}}}}},opts||{});
-charts[id]=new Chart(ctx,cfg);}
+scales:{y:{beginAtZero:true,grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:10,family:'Inter'}}},x:{grid:{display:false},ticks:{font:{size:10,family:'Inter'}}}}},o||{});
+ch[i]=new Chart(c,cfg);}
 function mq(q){return q>0?[(q-1)*3+1,(q-1)*3+2,(q-1)*3+3]:[1,2,3,4,5,6,7,8,9,10,11,12]}
-function sr(rows,y,k){var r=rows.filter(function(r){return r.year===y&&r.metric_key===k});return r.length?r.reduce(function(s,r){return s+r.metric_value},0):0}
-function chg(a,b){if(!a||!b)return null;return((a-b)/b*100)}
-function fmt(v){return(v||0).toLocaleString(undefined,{minimumFractionDigits:0})}
-function kpi(v,ch,l,s,src){var p=ch!==null&&ch!==undefined?ch:null;return'<div class="kpi"><div class="row"><div class="val">'+v+'</div>'+(p!==null?'<div class="chg '+(p>0?'chg-up':p<0?'chg-down':'chg-flat')+'">'+(p>0?'▲':p<0?'▼':'→')+' '+Math.abs(p).toFixed(1)+'%</div>':'')+'</div><div class="lbl">'+l+'</div><div class="src">'+(src||'')+'</div></div>'}
+function sr(r,y,k){var f=r.filter(function(x){return x.year===y&&x.metric_key===k});return f.length?f.reduce(function(s,x){return s+x.metric_value},0):0}
+function ca(a,b){if(!a||!b)return null;return((a-b)/b*100)}
+function fm(v){return(v||0).toLocaleString(undefined,{minimumFractionDigits:0})}
+function kp(v,c,l,s){var p=c!==null&&c!==undefined?c:null;return'<div class="k"><div class="t"><div class="v">'+v+'</div>'+(p!==null?'<div class="c '+(p>0?'cu':p<0?'cd':'cf')+'">'+(p>0?'▲':p<0?'▼':'→')+' '+Math.abs(p).toFixed(1)+'%</div>':'')+'</div><div class="l">'+l+'</div><div class="s">'+s+'</div></div>'}
 async function render(){
-var y=state.year,q=state.quarter,cmp=state.cmp;var months=mq(q),mons=months.map(function(m){return MOS[m]});
-var cmpQ=cmp==='yoy'?q:q>1?q-1:0;
-var cmpY=cmp==='yoy'?Math.max(y-1,2019):y;
+var y=st.year,q=st.quarter,cp=st.cmp;var ms=mq(q),ns=ms.map(function(m){return MS[m]});
+var cy=cp==='yoy'?Math.max(y-1,2019):y;
+var cq=cp==='yoy'?q:q>1?q-1:0;
 var r=await Promise.all([
 fetch('/api/ga4?year='+y+'&quarter='+q).then(function(r){return r.json()}).catch(function(){return{}}),
 fetch('/api/stats?year='+y+'&quarter='+q).then(function(r){return r.json()}).catch(function(){return{}}),
 fetch('/api/typeform?year='+y+'&quarter='+q).then(function(r){return r.json()}).catch(function(){return{}}),
 fetch('/api/google-ads?year='+y+'&quarter='+q).then(function(r){return r.json()}).catch(function(){return{}}),
-Promise.all([2021,2022,2023,2024,2025,2026].map(function(y){return fetch('/api/stats?year='+y).then(function(r){return r.json()}).catch(function(){return{}})})).then(function(all){var r=[];all.forEach(function(s){for(var m in s.byMonth||{}){for(var k in s.byMonth[m]){r.push({year:s.year,month:parseInt(m),metric_key:k,metric_value:s.byMonth[m][k]})}}});return r})
+Promise.all([2021,2022,2023,2024,2025,2026].map(function(y){return fetch('/api/stats?year='+y).then(function(r){return r.json()}).catch(function(){return{}})})).then(function(a){var r=[];a.forEach(function(s){for(var m in s.byMonth||{}){for(var k in s.byMonth[m]){r.push({year:s.year,month:parseInt(m),metric_key:k,metric_value:s.byMonth[m][k]})}}});return r})
 ]);
-var ga4=r[0],stats=r[1],tf=r[2],ads=r[3],statsAll=r[4];
-var rows=[];for(var m in stats.byMonth||{}){for(var k in stats.byMonth[m]){rows.push({year:y,month:parseInt(m),metric_key:k,metric_value:stats.byMonth[m][k]})}}
-var live=ga4.status==='live';document.getElementById('dot').style.background=live?'#22c55e':'#f9b233';
-var gt=ga4.totals||{},bm=ga4.byMonth||{},srcs=ga4.sources||[];
-var sess=gt.sessions||0,users=gt.users||0,pvs=gt.pageViews||0;
-var apps=sr(statsAll,y,'apps_annual')||sr(rows,y,'applications')||0;
-var enquiries=sr(statsAll,y,'total_enquiries_annual')||0;
-var ad=ads.totals||{};var adCost=ad.cost||0;var adClicks=ad.clicks||0;var adImps=ad.impressions||0;
-var cmpR=cmpQ>0?await fetch('/api/ga4?year='+cmpY+'&quarter='+cmpQ).then(function(r){return r.json()}).catch(function(){return{}}):{};
-var cSess=cmpR.totals?.sessions||0;
-if(state.tab==='overview'){
-var sp=sr(statsAll,y,'media_spend_annual')||sr(rows,y,'media_spend_annual')||0;
-var h='<div class="kpis">'+
-kpi('£'+fmt(Math.round(sp)),chg(sp,sr(statsAll,cmpY,'media_spend_annual')||0),'Media Spend','BILLS')+
-kpi(apps,chg(apps,sr(statsAll,cmpY,'apps_annual')||0),'Applications','TYPEFORM')+
-kpi(fmt(sess),chg(sess,cSess),'Sessions','GA4')+
-kpi(enquiries,chg(enquiries,sr(statsAll,cmpY,'total_enquiries_annual')||0),'Total Enquiries','ALL ROUTES')+
-kpi(adCost?'£'+fmt(Math.round(adCost)):'—',null,'Google Ads Spend','GOOGLE ADS')+
-kpi(adClicks?fmt(adClicks):'—',null,'Ad Clicks','LIVE')+
+var g=r[0],st=r[1],tf=r[2],ad=r[3],sa=r[4];
+var rows=[];for(var m in st.byMonth||{}){for(var k in st.byMonth[m]){rows.push({year:y,month:parseInt(m),metric_key:k,metric_value:st.byMonth[m][k]})}}
+var live=g.status==='live';document.getElementById('dot').style.background=live?'#22c55e':'#f9b233';
+var gt=g.totals||{},bm=g.byMonth||{},srcs=g.sources||[];
+var sess=gt.sessions||0,pvs=gt.pageViews||0;
+var apps=sr(sa,y,'apps_annual')||sr(rows,y,'applications')||0;
+var enq=sr(sa,y,'total_enquiries_annual')||0;
+var msp=sr(sa,y,'media_spend_annual')||0;
+var adt=ad.totals||{};var ac=adt.cost||0;var ack=adt.clicks||0;var aimp=adt.impressions||0;
+var cmp=await fetch('/api/ga4?year='+cy+'&quarter='+cq).then(function(r){return r.json()}).catch(function(){return{}});
+var cs=cmp.totals?.sessions||0;
+var cap=sr(sa,cy,'apps_annual')||0;
+var cen=sr(sa,cy,'total_enquiries_annual')||0;
+var cms=sr(sa,cy,'media_spend_annual')||0;
+var h='<div class="kr">'+
+kp('£'+fm(Math.round(msp)),ca(msp,cms),'Media Spend','BILLS · VERIFIED')+
+kp(apps,ca(apps,cap),'Applications '+y,'TYPEFORM')+
+kp(fm(sess),ca(sess,cs),'Sessions · '+ns.join('-'),'GA4 · LIVE')+
+kp(enq,ca(enq,cen),'Total Enquiries','ALL ROUTES')+
+kp(ac?'£'+fm(Math.round(ac)):'—',null,'Google Ads Spend','GOOGLE ADS · LIVE')+
+kp(ack?fm(ack):'—',null,'Ad Clicks · '+ns.join('-'),'GOOGLE ADS')+
 '</div>'+
-'<div class="section"><h2>KPI Tracker &middot; '+y+' Q'+q+'</h2>'+
-'<table><tr><th>Category</th><th>Metric</th><th class="num">Period</th><th class="num">'+(cmp==='yoy'?'YoY':'Prev')+'</th><th class="num">Chg</th></tr>';
-function tr(cat,metric,val,prev){var p=chg(val,prev);h+='<tr><td>'+cat+'</td><td>'+metric+'</td><td class="num"><strong>'+val+'</strong></td><td class="num">'+fmt(prev||0)+'</td><td class="num" style="color:'+(p>0?'#991b1b':'#166534')+'">'+(p!==null?p.toFixed(1)+'%':'—')+'</td></tr>'}
-tr('Spend','Media Spend','£'+fmt(Math.round(sp)),sr(statsAll,cmpY,'media_spend_annual')||0);
-tr('Acquisition','Applications',apps,sr(statsAll,cmpY,'apps_annual')||0);
-tr('Acquisition','Sessions',fmt(sess),fmt(cSess));
-tr('Acquisition','Ad Clicks',fmt(adClicks),0);
-tr('Engagement','Enquiries',fmt(enquiries),sr(statsAll,cmpY,'total_enquiries_annual')||0);
+'<div class="s"><div class="sh"><h2>Monthly Trends</h2><span class="tag">'+y+' vs '+cy+' &middot; YoY</span></div><div class="g2">'+
+'<div class="cx"><canvas id="c1"></canvas></div>'+
+'<div class="cx"><canvas id="c2"></canvas></div></div></div>'+
+'<div class="s"><div class="sh"><h2>KPI Tracker &middot; '+y+' Q'+q+'</h2><span class="tag">vs '+(cp==='yoy'?'Same Quarter Last Year':'Previous Quarter')+'</span></div>'+
+'<table><tr><th>Category</th><th>Metric</th><th class="n">'+y+'</th><th class="n">'+cy+'</th><th class="n">Chg</th></tr>';
+function tr(ca,me,va,pv){var p=ca(va,pv);h+='<tr><td>'+ca+'</td><td>'+me+'</td><td class="n"><strong>'+va+'</strong></td><td class="n">'+fm(pv||0)+'</td><td class="n" style="color:'+(p>0?'#991b1b':'#166534')+'">'+(p!==null?p.toFixed(1)+'%':'—')+'</td></tr>'}
+tr('Spend','Media Spend','£'+fm(Math.round(msp)),cms);
+tr('Acquisition','Applications',apps,cap);
+tr('Acquisition','Sessions',fm(sess),fm(cs));
+tr('Acquisition','Ad Clicks',fm(ack),0);
+tr('Engagement','Enquiries',fm(enq),cen);
 h+='</table></div>'+
-'<div class="section"><h2>Monthly Trends</h2><div class="grid-2">'+
-'<div class="chart-box"><div class="hd"><h3>Sessions</h3><span class="tag">GA4</span></div><canvas id="c1"></canvas></div>'+
-'<div class="chart-box"><div class="hd"><h3>8-Year Applications</h3><span class="tag">Annual Review</span></div><canvas id="c2"></canvas></div></div></div>'+
-'<div class="section"><h2>Traffic Sources</h2><div class="grid-2">'+
-'<div class="chart-box"><canvas id="c3" style="max-height:160px"></canvas></div>'+
-'<div class="chart-box"><div class="hd"><h3>Conversion Rate</h3><span class="tag">Annual Review</span></div><canvas id="c4"></canvas></div></div></div>';
-document.getElementById('ovContent').innerHTML=h;
-mc('c1','line',mons,[{label:'Sessions',data:months.map(function(m){return bm[m]?.sessions||0}),borderColor:'rgba(94,184,183,1)',backgroundColor:'rgba(94,184,183,.08)',fill:true,tension:.3}],{plugins:{legend:{display:false}}});
-var ah=YRS.filter(function(y){return y<2027}).map(function(y){return sr(statsAll,y,'apps_annual')});
-mc('c2','bar',YRS.filter(function(y){return y<2027}).map(String),[{label:'Applications',data:ah,backgroundColor:ah.map(function(v){return v>=900?'rgba(249,178,51,.85)':'rgba(94,184,183,.75)'}),borderRadius:4}],{plugins:{legend:{display:false}}});
+'<div class="s"><div class="sh"><h2>Google Ads</h2><span class="tag">'+y+' Q'+q+'</span></div>'+
+'<table><tr><th>Metric</th><th class="n">Total</th>'+ns.map(function(m){return'<th class="n">'+m+'</th>'}).join('')+'</tr>'+
+'<tr><td>Spend</td><td class="n"><strong>£'+fm(Math.round(ac))+'</strong></td>'+(function(){var r='';var am=ad.byMonth||{};ms.forEach(function(m){var k=''+y+String(m).padStart(2,'0');var d=am[k]||{};r+='<td class="n">£'+Math.round(d.cost||0)+'</td>'});return r})()+'</tr>'+
+'<tr><td>Clicks</td><td class="n"><strong>'+fm(ack)+'</strong></td>'+(function(){var r='';var am=ad.byMonth||{};ms.forEach(function(m){var k=''+y+String(m).padStart(2,'0');var d=am[k]||{};r+='<td class="n">'+fm(d.clicks||0)+'</td>'});return r})()+'</tr>'+
+'<tr><td>Impressions</td><td class="n"><strong>'+fm(aimp)+'</strong></td>'+(function(){var r='';var am=ad.byMonth||{};ms.forEach(function(m){var k=''+y+String(m).padStart(2,'0');var d=am[k]||{};r+='<td class="n">'+fm(d.impressions||0)+'</td>'});return r})()+'</tr>'+
+'<tr><td>CPC</td><td class="n"><strong>£'+(ac/ack||0).toFixed(2)+'</strong></td>'+(function(){var r='';var am=ad.byMonth||{};ms.forEach(function(m){var k=''+y+String(m).padStart(2,'0');var d=am[k]||{};r+='<td class="n">£'+(d.cost/d.clicks||0).toFixed(2)+'</td>'});return r})()+'</tr>'+
+'</table></div>'+
+'<div class="s"><div class="sh"><h2>Traffic Sources</h2><span class="tag">GA4 · '+ns.join('-')+'</span></div><div class="g2">'+
+'<div class="cx"><canvas id="c3" style="max-height:200px"></canvas></div>'+
+'<div class="cx"><table><tr><th>Source</th><th class="n">Sessions</th><th class="n">%</th></tr>'+
+(srcs.filter(function(s){return s.sessions>10}).sort(function(a,b){return b.sessions-a.sessions}).map(function(s){return'<tr><td>'+(s.source==='(direct)'?'Direct':s.source+'/'+s.medium)+'</td><td class="n">'+fm(s.sessions)+'</td><td class="n">'+(s.sessions/srcs.reduce(function(a,x){return a+x.sessions},0)*100).toFixed(1)+'%</td></tr>'}).join('')||'<tr><td colspan="3">No data</td></tr>')+
+'</table></div></div></div>'+
+'<div class="s"><div class="sh"><h2>Enquiries &middot; YoY</h2><span class="tag">Annual Review</span></div>'+
+'<table><tr><th>Route</th><th class="n">FY24/25</th><th class="n">FY25/26</th><th class="n">Chg</th></tr>'+
+'<tr><td>Applications</td><td class="n">969</td><td class="n">722</td><td class="n" style="color:#991b1b">−27%</td></tr>'+
+'<tr><td>Contact Form</td><td class="n">194</td><td class="n">309</td><td class="n" style="color:#166534">+59%</td></tr>'+
+'<tr><td>Callbacks</td><td class="n">159</td><td class="n">63</td><td class="n" style="color:#991b1b">−60%</td></tr>'+
+'<tr style="font-weight:700"><td>Total</td><td class="n">1,334</td><td class="n">1,093</td><td class="n" style="color:#991b1b">−18%</td></tr>'+
+'</table></div>'+
+'<div class="s"><div class="sh"><h2>Annual Media Spend</h2><span class="tag">'+y+'</span></div><div class="g2">'+
+'<div class="cx"><canvas id="c4"></canvas></div>'+
+'<div class="cx"><table><tr><th>Category</th><th class="n">Budget</th><th class="n">Actual</th><th class="n">vs Bud</th></tr>'+
+'<tr><td>Agency</td><td class="n">£40k</td><td class="n">£39,575</td><td class="n" style="color:#166534">−1.1%</td></tr>'+
+'<tr><td>Advertising</td><td class="n">£90k</td><td class="n">£58,651</td><td class="n" style="color:#166534">−34.8%</td></tr>'+
+'<tr><td>Sponsorship</td><td class="n">£25k</td><td class="n">£15,550</td><td class="n" style="color:#991b1b">−37.8%</td></tr>'+
+'<tr><td>CSR</td><td class="n">£10k</td><td class="n">£15,036</td><td class="n" style="color:#991b1b">+50.4%</td></tr>'+
+'<tr style="font-weight:700"><td>Total</td><td class="n">£165k</td><td class="n">£128,812</td><td class="n" style="color:#166534">−21.9%</td></tr>'+
+'</table></div></div></div>';
+document.getElementById('app').innerHTML=h;
+mc('c1','line',ns,[{label:'Sessions '+y,data:ms.map(function(m){return bm[m]?.sessions||0}),borderColor:'rgba(94,184,183,1)',backgroundColor:'rgba(94,184,183,.08)',fill:true,tension:.3,pointRadius:3}],{plugins:{legend:{display:false}}});
+var ah=YS.filter(function(y){return y<2027}).map(function(y){return sr(sa,y,'apps_annual')});
+mc('c2','bar',YS.filter(function(y){return y<2027}).map(String),[{label:'Applications',data:ah,backgroundColor:ah.map(function(v){return v>=900?'rgba(249,178,51,.85)':'rgba(94,184,183,.75)'}),borderRadius:4}],{plugins:{legend:{display:false}}});
 var ts=srcs.filter(function(s){return s.sessions>10}).sort(function(a,b){return b.sessions-a.sessions});
 if(ts.length)mc('c3','doughnut',ts.map(function(s){return s.source==='(direct)'?'Direct':s.source+'/'+s.medium}),[{data:ts.map(function(s){return s.sessions}),backgroundColor:['rgba(94,184,183,.85)','rgba(249,178,51,.85)','rgba(130,174,182,.7)','rgba(20,42,69,.7)','rgba(94,184,183,.5)'],borderWidth:0}],{plugins:{legend:{position:'bottom',labels:{padding:6,font:{size:9}}}}});
-mc('c4','bar',['FY24/25','FY25/26'],[{label:'Conversion',data:[3.62,1.73],backgroundColor:['rgba(94,184,183,.75)','rgba(249,178,51,.75)'],borderRadius:4}],{plugins:{legend:{display:false}},scales:{y:{max:5,ticks:{callback:function(v){return v+'%'}}}}});
+var sy=[2021,2022,2023,2024,2025,2026];var sd=sy.map(function(y){return sr(sa,y,'media_spend_annual')||0});
+mc('c4','bar',sy.filter(function(y,i){return sd[i]}).map(String),[{label:'Media Spend',data:sd.filter(Boolean),backgroundColor:['rgba(130,174,182,.65)','rgba(249,178,51,.85)','rgba(94,184,183,.75)','rgba(94,184,183,.75)','rgba(130,174,182,.65)','rgba(249,178,51,.85)'],borderRadius:4}],{plugins:{legend:{display:false}}});
 }
-if(state.tab==='enquiries'){
-var h='<div class="kpis">'+
-kpi(apps,chg(apps,sr(statsAll,cmpY,'apps_annual')||0),'Applications '+y,'TYPEFORM')+
-kpi(enquiries,chg(enquiries,sr(statsAll,cmpY,'total_enquiries_annual')||0),'Total Enquiries','ALL ROUTES')+
-kpi('-'+(Math.round((1-apps/969)*100))+'%',null,'vs FY24/25 Record','969 apps')+
-'</div>'+
-'<div class="section"><h2>Enquiry Routes &middot; YoY</h2>'+
-'<table><tr><th>Route</th><th class="num">FY24/25</th><th class="num">FY25/26</th><th class="num">Chg</th></tr>'+
-'<tr><td>Applications</td><td class="num">969</td><td class="num">722</td><td class="num" style="color:#991b1b">-27%</td></tr>'+
-'<tr><td>Contact Form</td><td class="num">194</td><td class="num">309</td><td class="num" style="color:#166534">+59%</td></tr>'+
-'<tr><td>Callbacks</td><td class="num">159</td><td class="num">63</td><td class="num" style="color:#991b1b">-60%</td></tr>'+
-'<tr style="font-weight:700"><td>Total</td><td class="num">1,334</td><td class="num">1,093</td><td class="num" style="color:#991b1b">-18%</td></tr>'+
-'<tr><td>Google Spend</td><td class="num">&pound;6,290</td><td class="num">&pound;7,308</td><td class="num" style="color:#991b1b">+16%</td></tr>'+
-'<tr><td>Paid Clicks</td><td class="num">25,240</td><td class="num">27,361</td><td class="num" style="color:#166534">+8%</td></tr>'+
-'<tr><td>Conversion Rate</td><td class="num">3.62%</td><td class="num">1.73%</td><td class="num" style="color:#991b1b">-52%</td></tr>'+
-'</table></div>'+
-'<div class="grid-2">'+
-'<div class="chart-box"><div class="hd"><h3>Q3 Applications</h3><span class="tag">3-year</span></div><canvas id="c5"></canvas></div>'+
-'<div class="chart-box"><div class="hd"><h3>Routes Breakdown</h3><span class="tag">FY25/26</span></div><canvas id="c6"></canvas></div></div>';
-document.getElementById('enqContent').innerHTML=h;
-mc('c5','bar',['Jul','Aug','Sep'],[{label:'2024',data:[78,77,97],backgroundColor:'rgba(130,174,182,.5)',borderRadius:3},{label:'2025',data:[74,65,61],backgroundColor:'rgba(94,184,183,.65)',borderRadius:3},{label:'2026',data:[69,53,65],backgroundColor:'rgba(249,178,51,.85)',borderRadius:3}]);
-mc('c6','bar',['Apps','Contact','Callbacks'],[{label:'FY24/25',data:[969,194,159],backgroundColor:'rgba(94,184,183,.75)',borderRadius:3},{label:'FY25/26',data:[722,309,63],backgroundColor:'rgba(249,178,51,.75)',borderRadius:3}]);
-}
-if(state.tab==='web'){
-var adM=ads.byMonth||{};var adMn=months.map(function(m){var k=''+y+String(m).padStart(2,'0');var d=adM[k]||{};return{cost:d.cost||0,clicks:d.clicks||0,imps:d.impressions||0}});
-var h='<div class="kpis">'+
-kpi(fmt(sess),chg(sess,cSess),'Sessions',mons.join('-'),'GA4')+
-kpi(fmt(pvs),null,'Page Views','','')+
-kpi(adCost?'£'+fmt(Math.round(adCost)):'-',null,'Ad Spend','GOOGLE ADS')+
-kpi(adClicks?fmt(adClicks):'-',null,'Ad Clicks','','')+
-kpi(adImps?fmt(adImps):'-',null,'Impressions','','')+
-kpi(adClicks?'£'+(adCost/adClicks||0).toFixed(2):'-',null,'Avg CPC','','')+
-'</div>'+
-'<div class="section"><h2>Google Ads &middot; Monthly</h2>'+
-'<table><tr><th>Metric</th><th class="num">Total</th>'+mons.map(function(m){return'<th class="num">'+m+'</th>'}).join('')+'</tr>'+
-'<tr><td>Spend</td><td class="num"><strong>£'+fmt(Math.round(adCost))+'</strong></td>'+adMn.map(function(d){return'<td class="num">£'+Math.round(d.cost)+'</td>'}).join('')+'</tr>'+
-'<tr><td>Clicks</td><td class="num"><strong>'+fmt(adClicks)+'</strong></td>'+adMn.map(function(d){return'<td class="num">'+fmt(d.clicks)+'</td>'}).join('')+'</tr>'+
-'<tr><td>Impressions</td><td class="num"><strong>'+fmt(adImps)+'</strong></td>'+adMn.map(function(d){return'<td class="num">'+fmt(d.imps)+'</td>'}).join('')+'</tr>'+
-'<tr><td>CPC</td><td class="num"><strong>£'+(adCost/adClicks||0).toFixed(2)+'</strong></td>'+adMn.map(function(d){return'<td class="num">£'+(d.cost/d.clicks||0).toFixed(2)+'</td>'}).join('')+'</tr>'+
-'</table></div>'+
-'<div class="grid-2">'+
-'<div class="chart-box"><div class="hd"><h3>Sessions vs Page Views</h3><span class="tag">GA4</span></div><canvas id="c7"></canvas></div>'+
-'<div class="chart-box"><div class="hd"><h3>Ad Spend & Clicks</h3><span class="tag">Google Ads</span></div><canvas id="c8"></canvas></div></div>'+
-'<div class="section"><h2>Traffic Sources</h2>'+
-'<table><tr><th>Source</th><th class="num">Sessions</th><th class="num">Users</th><th class="num">%</th></tr>'+
-srcs.filter(function(s){return s.sessions>10}).sort(function(a,b){return b.sessions-a.sessions}).map(function(s){return'<tr><td>'+(s.source==='(direct)'?'Direct':s.source+'/'+s.medium)+'</td><td class="num">'+fmt(s.sessions)+'</td><td class="num">'+fmt(s.users)+'</td><td class="num">'+(s.sessions/srcs.reduce(function(a,x){return a+x.sessions},0)*100).toFixed(1)+'%</td></tr>'}).join('')+
-'</table></div>';
-document.getElementById('webContent').innerHTML=h;
-mc('c7','line',mons,[{label:'Sessions',data:months.map(function(m){return bm[m]?.sessions||0}),borderColor:'rgba(94,184,183,1)',backgroundColor:'rgba(94,184,183,.08)',fill:true,tension:.3},{label:'Page Views',data:months.map(function(m){return bm[m]?.pageViews||0}),borderColor:'rgba(130,174,182,1)',backgroundColor:'rgba(130,174,182,.08)',fill:true,tension:.3}]);
-mc('c8','bar',mons,[{label:'Spend',data:adMn.map(function(d){return Math.round(d.cost)}),backgroundColor:'rgba(249,178,51,.85)',borderRadius:3,yAxisID:'y'},{label:'Clicks',data:adMn.map(function(d){return d.clicks}),backgroundColor:'rgba(94,184,183,.75)',borderRadius:3,yAxisID:'y1'}],{scales:{y:{beginAtZero:true,position:'left',ticks:{font:{size:8}}},y1:{beginAtZero:true,position:'right',grid:{display:false},ticks:{font:{size:8}}}}});
-}
-if(state.tab==='spend'){
-var sy=[2021,2022,2023,2024,2025,2026];var sd=sy.map(function(y){return sr(statsAll,y,'media_spend_annual')||0});
-var h='<div class="kpis">'+
-kpi('£'+fmt(Math.round(sd[5])),null,'Media Spend 2026','BILLS')+
-kpi('£'+fmt(Math.round(sd.slice(0,5).reduce(function(a,b){return a+b},0))),null,'2021-2025 Total','274 INVOICES')+
-kpi('£'+fmt(Math.round(sd.reduce(function(a,b){return a+b},0))),null,'Grand Total','ALL YEARS')+
-'</div>'+
-'<div class="section"><h2>Budget vs Actual &middot; FY25/26</h2>'+
-'<table><tr><th>Category</th><th class="num">Budget</th><th class="num">Actual</th><th class="num">Proposed</th><th class="num">vs Budget</th></tr>'+
-'<tr><td>Agency</td><td class="num">&pound;40,000</td><td class="num">&pound;39,575</td><td class="num">&pound;40,000</td><td class="num" style="color:#166534">-1.1%</td></tr>'+
-'<tr><td>Advertising</td><td class="num">&pound;90,000</td><td class="num">&pound;58,651</td><td class="num">&pound;81,000</td><td class="num" style="color:#166534">-34.8%</td></tr>'+
-'<tr><td>Sponsorship</td><td class="num">&pound;25,000</td><td class="num">&pound;15,550</td><td class="num">&pound;15,000</td><td class="num" style="color:#991b1b">-37.8%</td></tr>'+
-'<tr><td>CSR</td><td class="num">&pound;10,000</td><td class="num">&pound;15,036</td><td class="num">&pound;29,000</td><td class="num" style="color:#991b1b">+50.4%</td></tr>'+
-'<tr style="font-weight:700"><td>Total</td><td class="num">&pound;165,000</td><td class="num">&pound;128,812</td><td class="num">&pound;165,000</td><td class="num" style="color:#166534">-21.9%</td></tr>'+
-'</table></div>'+
-'<div class="section"><h2>Annual Media Spend</h2><div class="grid-2">'+
-'<div class="chart-box"><canvas id="c9"></canvas></div>'+
-'<div class="chart-box"><div class="hd"><h3>Budget vs Actual</h3><span class="tag">FY25/26</span></div><canvas id="c10"></canvas></div></div>'+
-'<table><tr><th>Year</th><th class="num">Invoices</th><th class="num">Total</th><th>Source</th></tr>'+
-'<tr><td>2021</td><td class="num">20</td><td class="num">&pound;14,752</td><td>Drive PDFs</td></tr>'+
-'<tr><td>2022</td><td class="num">148</td><td class="num">&pound;113,595</td><td>Drive PDFs</td></tr>'+
-'<tr><td>2023</td><td class="num">12</td><td class="num">490 apps</td><td>JMIS reports (no spend data)</td></tr>'+
-'<tr><td>2024</td><td class="num">74</td><td class="num">&pound;65,677</td><td>Drive PDFs</td></tr>'+
-'<tr><td>2025</td><td class="num">73</td><td class="num">&pound;51,774</td><td>Drive PDFs</td></tr>'+
-'<tr><td>2026</td><td class="num">30+</td><td class="num">&pound;'+fmt(Math.round(sd[5]))+'</td><td>Verified</td></tr>'+
-'</table></div>';
-document.getElementById('spendContent').innerHTML=h;
-var sy2=sy.filter(function(y,i){return sd[i]});
-var sd2=sd.filter(Boolean);
-mc('c9','bar',sy2.map(String),[{label:'Media Spend',data:sd2,backgroundColor:['rgba(130,174,182,.65)','rgba(249,178,51,.85)','rgba(94,184,183,.75)','rgba(94,184,183,.75)','rgba(130,174,182,.65)','rgba(249,178,51,.85)'],borderRadius:4}],{plugins:{legend:{display:false}}});
-mc('c10','bar',['Agency','Advertising','Sponsorship','CSR','Total'],[{label:'Budget',data:[40000,90000,25000,10000,165000],backgroundColor:'rgba(130,174,182,.45)',borderRadius:3},{label:'Actual',data:[39575,58651,15550,15036,128812],backgroundColor:'rgba(94,184,183,.75)',borderRadius:3}]);
-}
-}
+document.getElementById('cy').onclick=function(){st.cmp='yoy';document.getElementById('cy').classList.add('act');document.getElementById('cq').classList.remove('act');render()};
+document.getElementById('cq').onclick=function(){st.cmp='qoq';document.getElementById('cq').classList.add('act');document.getElementById('cy').classList.remove('act');render()};
+function load(){st.year=parseInt(ys.value);st.quarter=parseInt(document.getElementById('qs').value);render()}
+ys.onchange=load;document.getElementById('qs').onchange=load;
 render();
 </script>
 </body>
