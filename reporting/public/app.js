@@ -99,7 +99,7 @@ function kpi(metric) {
     : isYear() && g.status === 'progress' ? toDateLine(metric, g)
     : g.status === 'progress' ? '<div class="c">So far, period still running</div>'
     : g.status === 'partial' ? `<div class="c">${esc(g.note)}</div>`
-    : line(ly, label(ly, false)) + (isYear() ? '' : line(pr, label(pr, false))) + five || `<div class="c">${isYear() && (g.min || M.get(ly, metric).min) ? `Not compared, as ${g.min ? label(p) : label(ly)} is a minimum` : isYear() && M.get(ly, metric).note ? `${label(ly)} is incomplete, so not compared` : 'Nothing earlier to compare'}</div>`;
+    : line(ly, label(ly, false)) + (p.view === 'quarter' ? line(pr, label(pr, false)) : '') + five || `<div class="c">${isYear() && (g.min || M.get(ly, metric).min) ? `Not compared, as ${g.min ? label(p) : label(ly)} is a minimum` : isYear() && M.get(ly, metric).note ? `${label(ly)} is incomplete, so not compared` : 'Nothing earlier to compare'}</div>`;
   return `<div class="kpi"><dt>${nameOf(metric)}</dt><dd><div class="v">${show(p, metric)}</div>${g.min ? '<div class="c">At least. Some months counted only quotes</div>' : ''}${under}</dd></div>`;
 }
 
@@ -291,9 +291,9 @@ function inCol(c, k) {
 }
 function table(all, title, sub) {
   const cols = p.view === 'quarter' ? months(p).map(key => ({ view: 'month', key })) : isYear() ? [0, 3, 6, 9].map(n => ({ view: 'quarter', key: addMonths(p.key, n) })) : [];
-  // A year's previous period is also last year, so that column is not repeated.
-  const ly = lastYear(p), pr = shift(p, -1), prev = !isYear();
-  const keys = all.filter(k => [p, ly, pr, ...isYear() ? cols : []].some(x => M.get(x, k).value != null));
+  // Only a quarter is set against the period before it. For a year that is last year, already shown.
+  const ly = lastYear(p), pr = shift(p, -1), prev = p.view === 'quarter';
+  const keys = all.filter(k => [p, ly, ...prev ? [pr] : [], ...isYear() ? cols : []].some(x => M.get(x, k).value != null));
   return `<section><h2>${title}</h2><p class="sub">${sub}</p><div class="scroll"><table>
     <thead><tr><th></th>${cols.map(c => `<th class="n hide-s">${isYear() ? `Q${quarterOf(c.key)}` : shortMonth(c.key)}</th>`).join('')}<th class="n">${label(p, false)}</th>${prev ? `<th class="n hide-s">${label(pr, false)}</th>` : ''}<th class="n">${label(ly, false)}</th><th class="n">On the year</th><th class="n">On average since ${START_PERIOD()}</th></tr></thead>
     <tbody>${keys.map(k => `<tr><th scope="row">${nameOf(k)}</th>${cols.map(c => `<td class="n hide-s">${inCol(c, k)}</td>`).join('')}<td class="n"><b>${show(p, k)}</b>${part(p, k)}</td>${prev ? `<td class="n hide-s">${show(pr, k)}${part(pr, k)}</td>` : ''}<td class="n">${show(ly, k)}${part(ly, k)}</td><td class="n">${moved(k, M.change(p, ly, k)) ?? '–'}</td><td class="n">${averaged(k)}</td></tr>`).join('')}</tbody></table></div></section>`;
@@ -323,12 +323,12 @@ function financialYear() {
 }
 
 function notes() {
-  const out = [], seen = new Set();
-  for (const x of [p, lastYear(p), shift(p, -1)]) for (const k of isYear() ? [] : ['sessions', 'media_spend']) {
+  const out = [], seen = new Set(), compared = [p, lastYear(p), ...p.view === 'quarter' ? [shift(p, -1)] : []];
+  for (const x of compared) for (const k of isYear() ? [] : ['sessions', 'media_spend']) {
     const g = M.get(x, k);
     if (g.status === 'missing' && g.note && !seen.has(x.key)) { seen.add(x.key); out.push(`${METRICS[k].name}, ${label(x)}: ${g.note}. This is left blank and kept out of comparisons.`); }
   }
-  for (const x of [p, lastYear(p), shift(p, -1)]) {
+  for (const x of compared) {
     const t = M.reportedAs(x);
     if (t != null) out.push(`${label(x)} applications: the quarterly report at the time said ${num(t)}. The count here is ${num(M.get(x, 'applications').value)}.`);
   }
