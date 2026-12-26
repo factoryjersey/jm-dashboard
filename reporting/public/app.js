@@ -372,7 +372,7 @@ function digitalYears() {
     <thead><tr><th>Calendar year</th>${years.map(y => `<th class="n">${y.year}${under(y)}</th>`).join('')}</tr></thead>
     <tbody><tr class="sum"><th scope="row">Digital</th>${years.map(y => `<td class="n">${num(y.value)}</td>`).join('')}</tr></tbody></table></div>
     ${said.length ? `<p class="after">${said.join(' ')}</p>` : ''}
-    <p class="after">${mixed ? `Typeform counts every form sent from ${label({ view: 'month', key: addMonths(`${mixed.year}-01-01`, mixed.months - mixed.typeform) })}. Before that, figures are the digital enquiries in Factory's monthly reports, which were logged by hand as quotes. ${mixed.year} uses both, so part of the rise from ${mixed.year - 1} comes from the change of source.` : ''}${years.at(-1).ytd && ran ? ` ${years.at(-1).year} is the year to ${day(ran)}.` : ''}</p></section>`;
+    <p class="after">${mixed ? `Typeform counts every form sent from ${label({ view: 'month', key: addMonths(`${mixed.year}-01-01`, mixed.months - mixed.typeform) })}. Before that, figures are the digital enquiries in Factory's monthly reports, which were logged by hand and only counted if they led to a quote, so earlier years are likely to be low. ${mixed.year} uses both, so part of the rise from ${mixed.year - 1} comes from the change of source.` : ''}${years.at(-1).ytd && ran ? ` ${years.at(-1).year} is the year to ${day(ran)}.` : ''}</p></section>`;
 }
 // The full split by route, kept for the years it was tracked.
 const ROUTE_NAMES = { route_referral: 'Referral', route_digital: 'Digital', route_offline: 'Offline', route_other: 'Other' };
@@ -383,7 +383,7 @@ function routeYears() {
     <thead><tr><th>Route</th>${years.map(y => `<th class="n">${y.year}${beforeFactory(y.year)}</th>`).join('')}</tr></thead>
     <tbody>${Object.entries(ROUTE_NAMES).map(([k, name]) => `<tr><th scope="row">${name}</th>${years.map(y => `<td class="n">${num(y.counts[k])}<small>${share(y.counts[k], y.total)}</small></td>`).join('')}</tr>`).join('')}</tbody>
     <tfoot><tr><th>All routes</th>${years.map(y => `<td class="n">${num(y.total)}</td>`).join('')}</tr></tfoot></table></div>
-    <p class="after">These are enquiries that led to a quote, so Digital here is lower than the Typeform count for the same months of 2023.</p></section>`;
+    <p class="after">These are enquiries that led to a quote, so Digital here is lower than the Typeform count for the same months of 2023. The December 2023 report also listed 45 online forms as digital. None became a quote that month, so they are counted under Digital applications and not here.</p></section>`;
 }
 function since() {
   const span12 = g => `${monthLabel(g.from)} to ${monthLabel(g.to)}`, rows = Object.keys(METRICS).filter(k => !ROUTES.includes(k)).map(k => [k, M.growth(k)]).filter(([, g]) => g?.change != null);
@@ -401,7 +401,7 @@ function since() {
       'Online applications are counted by Typeform from May 2023.' + (old.length ? ` The previous website had its own enquiry form. The monthly reports give ${old.map(a => `${num(a.value)} for ${a.line}`).join(', ')}. That was a different form with no full monthly record here, so it is not joined to the Typeform line.` : ''),
       'There were no Typeform applications in 2020, so online applications have no 2020 figure. The 2020 column holds quotes from every route and what came of them, from Jersey Mutual’s own log.',
       'Quotes issued cover every route, not just online. Jersey Mutual moved to a new system in March 2024. Earlier quote figures come from a log kept by hand, so part of any change may come from how quotes were counted.',
-      'Jersey Mutual paused new business in November and December 2023 to handle Storm Ciarán claims. Those months are inside the first 12 for online applications, so growth there looks larger than it would against a normal year.',
+      'Storm Ciarán claims took up Jersey Mutual’s time in November and December 2023, so few quotes were issued. Online applications kept arriving at a normal rate in those months.',
       'Months without complete figures are left out of the yearly averages.',
     ].map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
 }
