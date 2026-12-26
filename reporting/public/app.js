@@ -79,10 +79,12 @@ function kpi(metric) {
     const c = M.change(p, base, metric);
     return c == null ? '' : `<div class="c"><b class="${tone(metric, c)}">${moved(metric, c)}</b> on ${esc(name)}</div>`;
   };
+  const avg = M.onAverage(p, metric);
+  const five = avg?.change == null ? '' : `<div class="c"><b class="${tone(metric, avg.change)}">${moved(metric, avg.change)}</b> on ${avg.years.length}-year average</div>`;
   const under = g.status === 'missing' ? `<div class="c">${esc(g.note ?? (metric === 'media_spend' ? 'No invoices loaded' : 'Not recorded'))}</div>`
     : g.status === 'progress' ? '<div class="c">So far, period still running</div>'
     : g.status === 'partial' ? `<div class="c">${esc(g.note)}</div>`
-    : line(ly, label(ly, false)) + line(pr, label(pr, false)) || '<div class="c">Nothing earlier to compare</div>';
+    : line(ly, label(ly, false)) + line(pr, label(pr, false)) + five || '<div class="c">Nothing earlier to compare</div>';
   return `<div class="kpi"><dt>${METRICS[metric].name}</dt><dd><div class="v">${show(p, metric)}</div>${under}</dd></div>`;
 }
 
@@ -181,8 +183,8 @@ function routes() {
   if (total.value == null) return '';
   const ly = lastYear(p), before = k => M.get(ly, k).status === 'ok' ? show(ly, k) : '–', rows = ROUTES.slice(1).map(k => [k, M.get(p, k).value]);
   const max = Math.max(1, ...rows.map(r => r[1]));
-  const split = meterTable(['Route', 'Enquiries', 'Share', label(ly, false)], rows.map(([k, v]) => [METRICS[k].name.replace(' enquiries', ''), num(v), share(v, total.value), before(k), v / max]),
-    `<tfoot><tr><th>Total</th><td></td><td class="n">${num(total.value)}</td><td></td><td class="n">${before('route_total')}</td></tr></tfoot>`);
+  const split = meterTable(['Route', 'Enquiries', 'Share', label(ly, false), 'On 5-year average'], rows.map(([k, v]) => [METRICS[k].name.replace(' enquiries', ''), num(v), share(v, total.value), before(k), averaged(k), v / max]),
+    `<tfoot><tr><th>Total</th><td></td><td class="n">${num(total.value)}</td><td></td><td class="n">${before('route_total')}</td><td class="n">${averaged('route_total')}</td></tr></tfoot>`);
   return `<div><h2 class="part">Enquiries in the monthly reports</h2><p class="lede small">Factory's monthly campaign reports split enquiries by route until January 2024. They counted quotes, so digital means a quote that came from the website, Google or social media, not a completed online form.</p></div>
     <div class="two"><section><h2>How enquiries came in</h2><p class="sub">${label(p)}${total.status === 'partial' ? `, ${total.note}` : ''}.</p>${split}</section>
     ${pair('routes', ['route_digital', 'Digital enquiries, monthly reports'], ['applications', 'Typeform applications'], 'Digital enquiries and online applications', 'Typeform counts every completed form from May 2023. Not every form became a quote.')}</div>`;
@@ -239,13 +241,17 @@ function spend() {
 }
 
 const part = (x, k) => M.get(x, k).status === 'partial' ? `<small>${esc(M.get(x, k).note)}</small>` : '';
+const averaged = k => {
+  const a = M.onAverage(p, k);
+  return a?.change == null ? '–' : `${moved(k, a.change)}${a.years.length < 5 ? `<small>${a.years.length} years</small>` : ''}`;
+};
 function table(all, title, sub) {
   const cols = p.view === 'quarter' ? months(p).map(key => ({ view: 'month', key })) : [];
   const ly = lastYear(p), pr = shift(p, -1);
   const keys = all.filter(k => [p, ly, pr].some(x => M.get(x, k).value != null));
   return `<section><h2>${title}</h2><p class="sub">${sub}</p><div class="scroll"><table>
-    <thead><tr><th></th>${cols.map(c => `<th class="n hide-s">${shortMonth(c.key)}</th>`).join('')}<th class="n">${label(p, false)}</th><th class="n hide-s">${label(pr, false)}</th><th class="n">${label(ly, false)}</th><th class="n">On the year</th></tr></thead>
-    <tbody>${keys.map((k, i) => `${METRICS[k].group && METRICS[k].group !== METRICS[keys[i - 1]]?.group ? `<tr class="group"><th colspan="${cols.length + 5}">${METRICS[k].group}</th></tr>` : ''}<tr><th scope="row">${METRICS[k].name}</th>${cols.map(c => `<td class="n hide-s">${show(c, k)}</td>`).join('')}<td class="n"><b>${show(p, k)}</b>${part(p, k)}</td><td class="n hide-s">${show(pr, k)}${part(pr, k)}</td><td class="n">${show(ly, k)}${part(ly, k)}</td><td class="n">${moved(k, M.change(p, ly, k)) ?? '–'}</td></tr>`).join('')}</tbody></table></div></section>`;
+    <thead><tr><th></th>${cols.map(c => `<th class="n hide-s">${shortMonth(c.key)}</th>`).join('')}<th class="n">${label(p, false)}</th><th class="n hide-s">${label(pr, false)}</th><th class="n">${label(ly, false)}</th><th class="n">On the year</th><th class="n">On 5-year average</th></tr></thead>
+    <tbody>${keys.map((k, i) => `${METRICS[k].group && METRICS[k].group !== METRICS[keys[i - 1]]?.group ? `<tr class="group"><th colspan="${cols.length + 6}">${METRICS[k].group}</th></tr>` : ''}<tr><th scope="row">${METRICS[k].name}</th>${cols.map(c => `<td class="n hide-s">${show(c, k)}</td>`).join('')}<td class="n"><b>${show(p, k)}</b>${part(p, k)}</td><td class="n hide-s">${show(pr, k)}${part(pr, k)}</td><td class="n">${show(ly, k)}${part(ly, k)}</td><td class="n">${moved(k, M.change(p, ly, k)) ?? '–'}</td><td class="n">${averaged(k)}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
 
 function placements() {
@@ -281,12 +287,14 @@ function notes() {
     const t = M.reportedAs(x);
     if (t != null) out.push(`${label(x)} applications: the quarterly report at the time said ${num(t)}. The count here is ${num(M.get(x, 'applications').value)}.`);
   }
+  const averages = Object.keys(METRICS).map(k => M.onAverage(p, k)).filter(Boolean);
+  if (averages.length) out.push('Five-year averages use the same period in each of the five years before. Years without complete figures are left out, so some averages cover fewer years.');
   const src = M.get(p, 'applications').source;
   if (src) out.push(`Applications: ${src}.`);
   const a = M.get(p, 'ad_spend').source; if (a) out.push(`Google Ads: ${a}.`);
   out.push('Typeform is the source of truth for applications, contact forms and callbacks. Test entries are removed.');
   if (p.view === 'quarter' && p.key < '2024-10-01') out.push('The online form started in May 2023. Quarterly reports up to Q3 2023 counted every quote Jersey Mutual issued as an application, so those figures are shown here as quotes issued.');
-  if (p.key >= NEW_SYSTEM && lastYear(p).key < NEW_SYSTEM && M.get(p, 'quotes_issued').value != null) out.push('Jersey Mutual moved to a new system in March 2024. Its quote figures before then come from a log kept by hand, so compare across that change with care.');
+  if (p.key >= NEW_SYSTEM && (lastYear(p).key < NEW_SYSTEM || M.onAverage(p, 'quotes_issued')?.years.some(y => y + p.key.slice(4) < NEW_SYSTEM)) && M.get(p, 'quotes_issued').value != null) out.push('Jersey Mutual moved to a new system in March 2024. Its quote figures before then come from a log kept by hand, so compare across that change with care.');
   out.push(...M.notesFor(p, [...SALES, ...ROUTES]));
   for (const s of data.syncs.filter(s => s.source !== 'Old dashboard')) out.push(s.ok ? `${s.source} last updated ${new Date(s.ran_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Jersey' })}.` : `${s.source} could not be updated on the last attempt, so its recent months may be missing.`);
   return `<div class="notes"><h2>About these figures</h2><ul>${out.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;

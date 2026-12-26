@@ -66,6 +66,15 @@ test('part of a quarter of the report split says which months', () => {
   assert.deepEqual([g.value, g.status, g.note], [6, 'partial', 'Jan only']);
 });
 
+test('the five-year average uses only complete years and says which', () => {
+  const years = [[2025, 30], [2024, 20], [2023, 10], [2021, 40], [2020, 50], [2019, 999]].map(([y, v]) => m(`${y}-03`, 'quotes_issued', v));
+  const x = model({ ...base, metrics: [m('2026-03', 'quotes_issued', 50), ...years, m('2026-04', 'quotes_issued', 5), m('2025-04', 'quotes_issued', 5)] }, '2026-12-26');
+  assert.deepEqual(x.onAverage(M('2026-03'), 'quotes_issued'), { change: 100, average: 25, years: [2025, 2024, 2023, 2021] });
+  assert.equal(x.onAverage(M('2026-04'), 'quotes_issued'), null);
+  const rate = model({ ...base, metrics: [['2026-03', 60], ['2025-03', 50], ['2024-03', 40]].flatMap(([k, v]) => [m(k, 'strike_rate', v), m(k, 'quotes_issued', 9)]) }, '2026-12-26');
+  assert.equal(rate.onAverage(M('2026-03'), 'strike_rate').change, 15);
+});
+
 test('policies in force are the latest reading, never a sum', () => {
   const d = { ...base, metrics: [m('2025-10', 'policy_count', 300), m('2025-11', 'policy_count', 290)] };
   assert.equal(model(d, '2026-12-26').get(Q('2025-10'), 'policy_count').value, 290);

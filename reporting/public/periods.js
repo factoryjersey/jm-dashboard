@@ -99,8 +99,18 @@ export function model(data, now) {
   // Change between two finished periods: a percentage, or the difference for rates and net figures.
   function change(p, base, metric) {
     const a = get(p, metric), b = get(base, metric);
-    if (a.status !== 'ok' || b.status !== 'ok') return null;
-    return isDifference(metric) ? a.value - b.value : b.value ? (a.value / b.value - 1) * 100 : null;
+    return a.status === 'ok' && b.status === 'ok' ? gap(a.value, b.value, metric) : null;
+  }
+  const gap = (a, b, metric) => isDifference(metric) ? a - b : b ? (a / b - 1) * 100 : null;
+
+  // Against the average of the same period in the five years before. Only complete years count,
+  // so `years` lists the ones used. One year alone is no average: that is the change on the year.
+  function onAverage(p, metric) {
+    const a = get(p, metric);
+    const past = [1, 2, 3, 4, 5].map(n => ({ view: p.view, key: addMonths(p.key, -12 * n) })).map(x => ({ key: x.key, ...get(x, metric) })).filter(x => x.status === 'ok');
+    if (a.status !== 'ok' || past.length < 2) return null;
+    const average = past.reduce((n, x) => n + x.value, 0) / past.length;
+    return { change: gap(a.value, average, metric), average, years: past.map(x => +x.key.slice(0, 4)) };
   }
 
   function periods(view) {
@@ -142,5 +152,5 @@ export function model(data, now) {
     return { rows: [...by.values()].sort((a, b) => b.quotes - a.quotes || b.taken - a.taken), months: list, spans: !inside.length, quotes: sum('quotes'),
       taken: rows.every(r => r.taken_up != null) ? sum('taken') : null, issued: issued.every(v => v != null) ? issued.reduce((a, b) => a + b, 0) : null };
   }
-  return { get, change, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
+  return { get, change, onAverage, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
 }
