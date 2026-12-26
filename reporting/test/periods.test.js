@@ -128,25 +128,23 @@ test('quote sources add up the months of a quarter, or fall back to a longer bre
   assert.equal(x.quoteSources(Q('2022-04')), null);
 });
 
-test('enquiry routes use the reports first, then quote sources, and count no month twice', () => {
-  const s = (a, b, source, quotes) => ({ first_month: a + '-01', last_month: b + '-01', source, quotes });
-  const split = (month, ...v) => ['referral', 'digital', 'offline', 'other'].map((r, i) => m(month, `route_${r}`, v[i]));
-  const d = { ...base, metrics: [...split('2023-12', 1, 2, 3, 4), ...split('2024-01', 5, 6, 7, 8)], quoteSources: [s('2024-01', '2024-01', 'Radio', 90), s('2024-03', '2024-06', 'Radio', 90),
-    s('2024-04', '2024-04', 'JMIS website', 10), s('2024-04', '2024-04', 'Former member', 2), s('2024-04', '2024-04', 'Replacement policy (CoT)', 3), s('2024-04', '2024-04', 'Something new', 1), s('2025-07', '2025-08', 'Television', 4)] };
-  const [a, b, c, ...rest] = model(d, '2026-12-26').routesByYear();
-  assert.deepEqual([a.year, a.counts.referral, a.total, a.logged], [2023, 1, 10, false]);
-  assert.deepEqual([b.months, b.counts, b.total], [['2024-01-01', '2024-04-01'], { referral: 7, digital: 16, offline: 7, other: 9, replacement: 3 }, 42]);
-  assert.deepEqual([c.year, c.months.length, c.counts.offline, rest.length], [2025, 2, 4, 0]);
+test('the route split covers only whole years the reports tracked', () => {
+  const split = (from, n) => ['referral', 'digital', 'offline', 'other'].flatMap((r, i) => run(from, n, `route_${r}`, () => i + 1));
+  const list = model({ ...base, metrics: [...split('2023-01', 12), ...split('2024-01', 1)] }, '2026-12-26').routesByYear();
+  assert.deepEqual(list, [{ year: 2023, counts: { route_referral: 12, route_digital: 24, route_offline: 36, route_other: 48 }, total: 120 }]);
 });
 
-test('periods before online applications are offered when quotes are held', () => {
-  const d = { ...base, metrics: [m('2018-01', 'quotes_issued', 5), m('2024-01', 'applications', 3), m('2024-02', 'ad_clicks', 3)] };
-  assert.deepEqual(model(d, '2026-12-26').periods('month').map(p => p.key), ['2018-01-01', '2024-01-01']);
+test('digital uses Typeform for every month it covers, and compares the year so far with the same months', () => {
+  const d = { ...base, metrics: [...run('2022-01', 25, 'route_digital', () => 1), ...run('2023-05', 32, 'applications', () => 10), ...run('2026-01', 3, 'applications', () => 5)] };
+  const { years, same } = model(d, '2026-03-20').digital();
+  assert.deepEqual(years.map(y => [y.year, y.value, y.typeform, y.ytd]), [[2022, 12, 0, false], [2023, 84, 8, false], [2024, 120, 12, false], [2025, 120, 12, false], [2026, 15, 3, true]]);
+  assert.deepEqual([same.to, same.value, same.last, same.change], ['2026-02-01', 10, 20, -50]);
 });
 
-test('a calendar year has a figure only when all 12 months are finished and held', () => {
+test('a calendar year has a figure only when no month is missing, and the current one is marked as so far', () => {
   const x = model({ ...base, metrics: [...run('2024-02', 11, 'quotes_issued', () => 10), ...run('2025-01', 24, 'quotes_issued', () => 10), ...run('2025-01', 24, 'strike_rate', () => 40)] }, '2026-12-26');
   const by = k => Object.fromEntries(x.annual(k).map(y => [y.year, y.value]));
-  assert.deepEqual(by('quotes_issued'), { 2020: null, 2021: null, 2022: null, 2023: null, 2024: null, 2025: 120, 2026: null });
+  assert.deepEqual(by('quotes_issued'), { 2020: null, 2021: null, 2022: null, 2023: null, 2024: null, 2025: 120, 2026: 120 });
+  assert.deepEqual(x.annual('quotes_issued').map(y => y.ytd), [false, false, false, false, false, false, true]);
   assert.equal(by('strike_rate')[2025], 40);
 });

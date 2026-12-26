@@ -45,15 +45,6 @@ export const SALES = ['premium_invited', 'renewals_invited', 'renewals_secured',
   'enquiries', 'quoted_sum_insured', 'quoted_premium', 'quotes_buildings', 'index_linking', ...NET, ...READINGS];
 // How enquiries came in, as split in Factory's monthly campaign reports up to January 2024.
 export const ROUTES = ['route_total', 'route_referral', 'route_digital', 'route_offline', 'route_other'];
-// The monthly reports' four routes, matched to the names Jersey Mutual logs quotes under. The matches for
-// referral, digital and offline reproduce the reports' own totals. Anything not listed is "other".
-export const ROUTE_SOURCES = {
-  referral: ['Recommendation', 'Existing member', 'Former member'],
-  digital: ['JMIS website', 'Google search', 'Facebook', 'LinkedIn', 'Online ad', 'Places.je', 'Bailiwick Express'],
-  offline: ['Television', 'Radio', 'Yellow Pages', 'JEP', 'Gallery', 'Homelife', 'Estate agent magazine', 'Connect'],
-  other: [],
-  replacement: ['Replacement policy (CoT)'],
-};
 // Factory started working with Jersey Mutual in January 2021.
 export const START = '2021-01-01';
 const BEFORE = addMonths(START, -12); // the year before, as a baseline
@@ -169,14 +160,29 @@ export function model(data, now) {
     return out;
   }
 
-  // Each calendar year's total or rate, from the year before Factory. Null unless all 12 months are finished and held.
+  // Each calendar year's total or rate, from the year before Factory. Null unless all 12 months are held.
+  // The year still running gives its figure so far (ytd), if no month up to now is missing.
   function annual(metric) {
-    const out = [];
+    const out = [], months12 = y => Array.from({ length: 12 }, (_, i) => addMonths(`${y}-01-01`, i));
     for (let y = +BEFORE.slice(0, 4); y <= +thisMonth.slice(0, 4); y++) {
-      const list = held(metric, `${y}-01-01`, `${y}-12-01`);
-      out.push({ year: y, value: list.length === 12 ? together(list, metric) : null });
+      const ytd = y === +thisMonth.slice(0, 4), list = months12(y).filter(m => m <= thisMonth);
+      const whole = !READINGS.includes(metric) && list.every(key => ['ok', 'progress'].includes(get({ view: 'month', key }, metric).status));
+      out.push({ year: y, value: whole ? together(list, metric) : null, ytd });
     }
     return out;
+  }
+  // Digital applications by calendar year. Typeform counts each month from when it started; before that it is
+  // the digital enquiries in Factory's monthly reports. `same` compares this year's finished months with last year's.
+  function digital() {
+    const month = m => { const a = cell.get(`${m}|applications`)?.value, r = cell.get(`${m}|route_digital`)?.value; return a != null ? { value: a, typeform: true } : { value: r, typeform: false }; };
+    const range = (y, n) => Array.from({ length: n }, (_, i) => month(addMonths(`${y}-01-01`, i))), add = l => l.reduce((n, m) => n + m.value, 0);
+    const now = +thisMonth.slice(0, 4), done = +thisMonth.slice(5, 7) - 1, years = [];
+    for (let y = +BEFORE.slice(0, 4); y <= now; y++) {
+      const l = range(y, y === now ? done + 1 : 12);
+      if (l.every(m => m.value != null)) years.push({ year: y, value: add(l), typeform: l.filter(m => m.typeform).length, months: l.length, ytd: y === now });
+    }
+    const a = range(now, done), b = range(now - 1, done), ok = done && [...a, ...b].every(m => m.typeform);
+    return { years, same: ok ? { to: addMonths(thisMonth, -1), value: add(a), last: add(b), change: gap(add(a), add(b), 'applications') } : null };
   }
 
   function periods(view) {
@@ -218,34 +224,16 @@ export function model(data, now) {
     return { rows: [...by.values()].sort((a, b) => b.quotes - a.quotes || b.taken - a.taken), months: list, spans: !inside.length, quotes: sum('quotes'),
       taken: rows.every(r => r.taken_up != null) ? sum('taken') : null, issued: issued.every(v => v != null) ? issued.reduce((a, b) => a + b, 0) : null };
   }
-  // Enquiries by route for each year, starting with the year before Factory. The monthly reports are used
-  // while they gave a split, then Jersey Mutual's quote sources. A breakdown that covers a month already
-  // counted is left out, so nothing is counted twice.
+  // Enquiries by route for each whole year the monthly reports gave a split.
   function routesByYear() {
-    const routeOf = s => Object.keys(ROUTE_SOURCES).find(r => ROUTE_SOURCES[r].includes(s)) ?? 'other';
-    const blocks = new Map(), out = [];
-    for (const s of data.quoteSources ?? []) {
-      const k = `${s.first_month}|${s.last_month}`;
-      if (!blocks.has(k)) blocks.set(k, { months: [], rows: [] });
-      const b = blocks.get(k); b.rows.push(s);
-      if (!b.months.length) for (let m = s.first_month; m <= s.last_month; m = addMonths(m, 1)) b.months.push(m);
-    }
-    const byLength = [...blocks.values()].sort((a, b) => a.months.length - b.months.length);
+    const out = [], routes = ROUTES.slice(1);
     for (let year = +BEFORE.slice(0, 4); year <= +thisMonth.slice(0, 4); year++) {
-      const counts = Object.fromEntries(Object.keys(ROUTE_SOURCES).map(r => [r, 0])), seen = new Set();
-      let logged = false;
-      for (let m = `${year}-01-01`; m <= `${year}-12-01`; m = addMonths(m, 1)) {
-        const split = ['referral', 'digital', 'offline', 'other'].map(r => [r, cell.get(`${m}|route_${r}`)?.value]);
-        if (split.some(([, v]) => v == null)) continue;
-        split.forEach(([r, v]) => { counts[r] += v; }); seen.add(m);
-      }
-      for (const b of byLength) {
-        if (b.months.some(m => seen.has(m) || +m.slice(0, 4) !== year)) continue;
-        b.rows.forEach(s => { counts[routeOf(s.source)] += s.quotes; }); b.months.forEach(m => seen.add(m)); logged = true;
-      }
-      if (seen.size) out.push({ year, months: [...seen].sort(), counts, total: Object.values(counts).reduce((a, b) => a + b, 0), logged });
+      const rows = Array.from({ length: 12 }, (_, i) => routes.map(r => cell.get(`${addMonths(`${year}-01-01`, i)}|${r}`)?.value));
+      if (rows.some(l => l.some(v => v == null))) continue;
+      const counts = Object.fromEntries(routes.map((r, i) => [r, rows.reduce((n, l) => n + l[i], 0)]));
+      out.push({ year, counts, total: Object.values(counts).reduce((a, b) => a + b, 0) });
     }
     return out;
   }
-  return { get, change, annual, routesByYear, sinceStart, growth, yearly, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
+  return { get, change, annual, digital, routesByYear, sinceStart, growth, yearly, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
 }

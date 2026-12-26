@@ -56,8 +56,6 @@ The "Since 2021" view sets the first 12 complete months in a row against the lat
 the previous website's form are `annual` rows with section `old_form`. They are only mentioned in the
 notes, because no full monthly record has been found.
 
-"How enquiries arrived" uses the `route_*` metrics up to January 2024, then `quote_sources` matched to
-the same routes by `ROUTE_SOURCES`. Monthly breakdowns win over longer ones that cover the same months.
-
-"Year by year" and "How enquiries arrived" show calendar years only when all 12 months are finished and held.
-Any other year shows n/a. In years with no route split, Digital shows Typeform's count, marked as such and without a share.
+On the "Since 2021" view, "Year by year" shows a calendar year only when no month is missing. The current year shows
+its figure so far, marked YTD, and any other gap shows n/a. "Digital applications" uses Typeform for every month it
+covers and the monthly reports' digital enquiries before that. The split by route is kept only for the years it was tracked.
