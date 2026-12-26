@@ -47,3 +47,11 @@ People enter their address and get a six-digit code by email. It lasts 10 minute
 allows five tries. Only `ALLOWED_EMAILS` are sent one; the page answers the same for any address.
 
 `npm test` covers the period arithmetic and the login.
+
+## Since January 2021
+
+Factory began work in January 2021 (`START` in `public/periods.js`). Each figure is compared with
+the average of every complete period from then up to the one before it, once there is a year of them.
+The "Since 2021" view sets the first 12 complete months in a row against the latest 12. Counts from
+the previous website's form are `annual` rows with section `old_form`. They are only mentioned in the
+notes, because no full monthly record has been found.

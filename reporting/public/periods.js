@@ -45,6 +45,8 @@ export const SALES = ['premium_invited', 'renewals_invited', 'renewals_secured',
   'enquiries', 'quoted_sum_insured', 'quoted_premium', 'quotes_buildings', 'index_linking', ...NET, ...READINGS];
 // How enquiries came in, as split in Factory's monthly campaign reports up to January 2024.
 export const ROUTES = ['route_total', 'route_referral', 'route_digital', 'route_offline', 'route_other'];
+// Factory started working with Jersey Mutual in January 2021.
+export const START = '2021-01-01';
 // A period is offered once either of these is held for it.
 const ANCHORS = ['applications', 'quotes_issued'];
 export const isDifference = metric => metric in WEIGHTED || NET.includes(metric);
@@ -103,14 +105,50 @@ export function model(data, now) {
   }
   const gap = (a, b, metric) => isDifference(metric) ? a - b : b ? (a / b - 1) * 100 : null;
 
-  // Against the average of the same period in the five years before. Only complete years count,
-  // so `years` lists the ones used. One year alone is no average: that is the change on the year.
-  function onAverage(p, metric) {
-    const a = get(p, metric);
-    const past = [1, 2, 3, 4, 5].map(n => ({ view: p.view, key: addMonths(p.key, -12 * n) })).map(x => ({ key: x.key, ...get(x, metric) })).filter(x => x.status === 'ok');
-    if (a.status !== 'ok' || past.length < 2) return null;
-    const average = past.reduce((n, x) => n + x.value, 0) / past.length;
-    return { change: gap(a.value, average, metric), average, years: past.map(x => +x.key.slice(0, 4)) };
+  // Several months taken together: a total for counts, a rate for ratios and weighted rates, the
+  // latest reading for readings. `list` holds only months with a complete figure.
+  function together(list, metric) {
+    const v = (key, k) => get({ view: 'month', key }, k).value, sum = k => list.reduce((n, key) => n + v(key, k), 0);
+    const r = RATIOS[metric], by = WEIGHTED[metric];
+    if (READINGS.includes(metric)) return v(list.at(-1), metric);
+    if (r) return sum(r.top) / sum(r.bottom) * r.scale;
+    return by ? list.reduce((n, key) => n + v(key, metric) * v(key, by), 0) / sum(by) : sum(metric);
+  }
+  const isRate = metric => metric in RATIOS || metric in WEIGHTED || READINGS.includes(metric);
+  const held = (metric, from, to) => {
+    const out = [];
+    for (let key = from; key <= to; key = addMonths(key, 1)) if (get({ view: 'month', key }, metric).status === 'ok') out.push(key);
+    return out;
+  };
+
+  // Against the average of every complete period since Factory began, up to the one before this.
+  // It needs a year of them, so a short run is never called an average.
+  function sinceStart(p, metric) {
+    const a = get(p, metric), n = span(p.view), past = [];
+    for (let key = START; key < p.key; key = addMonths(key, n)) { const x = { view: p.view, key }; if (get(x, metric).status === 'ok') past.push(x); }
+    if (a.status !== 'ok' || past.length < 12 / n) return null;
+    const mean = past.reduce((t, x) => t + get(x, metric).value, 0) / past.length;
+    const average = isRate(metric) && !READINGS.includes(metric) ? together(past.flatMap(months), metric) : mean;
+    return { change: gap(a.value, average, metric), average, periods: past.length, from: past[0] };
+  }
+
+  // The first 12 months in a row with complete figures since the start, against the latest 12.
+  // Whole years on both sides, so the season does not matter.
+  function growth(metric) {
+    const list = held(metric, START, thisMonth), runs = list.filter((m, i) => list[i + 11] === addMonths(m, 11));
+    if (!runs.length) return null;
+    const [first, last] = [runs[0], runs.at(-1)].map(from => ({ from, to: addMonths(from, 11), value: together(Array.from({ length: 12 }, (_, i) => addMonths(from, i)), metric) }));
+    return last.from > first.to ? { first, last, change: gap(last.value, first.value, metric) } : null;
+  }
+
+  // Each calendar year since the start: the average month for counts, the year's rate for rates.
+  function yearly(metric) {
+    const out = [];
+    for (let y = +START.slice(0, 4); y <= +thisMonth.slice(0, 4); y++) {
+      const list = held(metric, `${y}-01-01`, `${y}-12-01`), v = list.length ? together(list, metric) : null;
+      out.push({ year: y, months: list.length, value: v == null ? null : isRate(metric) ? v : v / list.length });
+    }
+    return out;
   }
 
   function periods(view) {
@@ -152,5 +190,5 @@ export function model(data, now) {
     return { rows: [...by.values()].sort((a, b) => b.quotes - a.quotes || b.taken - a.taken), months: list, spans: !inside.length, quotes: sum('quotes'),
       taken: rows.every(r => r.taken_up != null) ? sum('taken') : null, issued: issued.every(v => v != null) ? issued.reduce((a, b) => a + b, 0) : null };
   }
-  return { get, change, onAverage, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
+  return { get, change, sinceStart, growth, yearly, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
 }

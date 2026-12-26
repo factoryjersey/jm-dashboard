@@ -17,7 +17,8 @@ body { margin: 0; background: var(--paper); color: var(--ink); -webkit-font-smoo
 .seg button { border: 0; border-radius: 0; }
 .seg button[aria-pressed=true] { background: #fff; color: var(--ink); }
 .pick { display: flex; gap: 4px; }
-.pick select { width: 168px; }
+.pick[hidden] { display: none; }
+.pick select { width: 164px; padding-inline: 8px 4px; }
 .pick button { padding: 0 11px; }
 button, select, .btn { font: inherit; font-size: 15px; min-height: 38px; padding: 0 14px; border-radius: 6px; border: 1px solid #ffffff4d; background: transparent; color: inherit; cursor: pointer; }
 button:hover:not(:disabled, [aria-pressed=true]) { background: #ffffff1f; }
@@ -69,6 +70,7 @@ tr.sum > * { border-bottom: 2px solid var(--ink); }
 .lede.small { font-size: 17px; margin-bottom: 24px; }
 .lede a { color: inherit; }
 tr.group th { font-weight: 600; font-size: 14px; color: var(--ink-2); padding-top: 22px; }
+td b.good { color: var(--good); } td b.bad { color: var(--bad); }
 td small { display: block; font-size: 13px; color: var(--ink-2); }
 .notes { border-top: 1px solid var(--line); padding: 24px 0 64px; color: var(--ink-2); font-size: 14px; }
 .notes h2 { color: var(--ink); font-size: 16px; }

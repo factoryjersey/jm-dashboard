@@ -66,13 +66,24 @@ test('part of a quarter of the report split says which months', () => {
   assert.deepEqual([g.value, g.status, g.note], [6, 'partial', 'Jan only']);
 });
 
-test('the five-year average uses only complete years and says which', () => {
-  const years = [[2025, 30], [2024, 20], [2023, 10], [2021, 40], [2020, 50], [2019, 999]].map(([y, v]) => m(`${y}-03`, 'quotes_issued', v));
-  const x = model({ ...base, metrics: [m('2026-03', 'quotes_issued', 50), ...years, m('2026-04', 'quotes_issued', 5), m('2025-04', 'quotes_issued', 5)] }, '2026-12-26');
-  assert.deepEqual(x.onAverage(M('2026-03'), 'quotes_issued'), { change: 100, average: 25, years: [2025, 2024, 2023, 2021] });
-  assert.equal(x.onAverage(M('2026-04'), 'quotes_issued'), null);
-  const rate = model({ ...base, metrics: [['2026-03', 60], ['2025-03', 50], ['2024-03', 40]].flatMap(([k, v]) => [m(k, 'strike_rate', v), m(k, 'quotes_issued', 9)]) }, '2026-12-26');
-  assert.equal(rate.onAverage(M('2026-03'), 'strike_rate').change, 15);
+const run = (from, n, metric, value) => Array.from({ length: n }, (_, i) => m(addMonths(from + '-01', i).slice(0, 7), metric, value(i)));
+
+test('the average since January 2021 leaves out earlier periods and needs a year behind it', () => {
+  const d = { ...base, metrics: [m('2020-12', 'quotes_issued', 999), ...run('2021-01', 14, 'quotes_issued', i => i === 13 ? 30 : 20), ...run('2021-06', 9, 'ad_clicks', () => 5)] };
+  const x = model(d, '2026-12-26'), g = x.sinceStart(M('2022-02'), 'quotes_issued');
+  assert.deepEqual([g.change, g.average, g.periods, g.from.key], [50, 20, 13, '2021-01-01']);
+  assert.equal(x.sinceStart(M('2021-12'), 'quotes_issued'), null);
+  assert.equal(x.sinceStart(M('2022-02'), 'ad_clicks'), null);
+});
+
+test('growth compares the first full year with the latest, and never overlaps them', () => {
+  const d = { ...base, metrics: [...run('2021-03', 12, 'applications', () => 10), ...run('2025-01', 14, 'applications', i => i < 2 ? 99 : 15), ...run('2025-01', 20, 'contacts', () => 1),
+    ...run('2021-01', 12, 'quotes_issued', () => 10), ...run('2021-01', 12, 'strike_rate', () => 40), ...run('2022-01', 12, 'quotes_issued', () => 10), ...run('2022-01', 12, 'strike_rate', () => 50)] };
+  const x = model(d, '2026-12-26'), g = x.growth('applications');
+  assert.deepEqual([g.first.from, g.first.value, g.last.from, g.last.value, g.change], ['2021-03-01', 120, '2025-03-01', 180, 50]);
+  assert.equal(x.growth('contacts'), null);
+  assert.equal(x.growth('strike_rate').change, 10);
+  assert.deepEqual(x.yearly('applications').slice(0, 2), [{ year: 2021, months: 10, value: 10 }, { year: 2022, months: 2, value: 10 }]);
 });
 
 test('policies in force are the latest reading, never a sum', () => {
