@@ -6,6 +6,7 @@ import { fillZeros } from './public/periods.js';
 
 const env = process.env;
 const LIVE_FROM = env.LIVE_FROM || '2026-09-01'; // earlier months are verified history
+const TYPEFORM_FROM = '2023-05-01'; // the forms went live in late April 2023, so April is not a full month
 const today = () => new Date().toISOString().slice(0, 10);
 
 async function getJson(url, opts = {}) {
@@ -61,7 +62,7 @@ async function typeform() {
       out.push(`${metric} ${id}: ${list(counts)}`);
       used.push(id);
     }
-    const months = Object.entries(fillZeros(total, jerseyMonth(new Date().toISOString())));
+    const months = Object.entries(fillZeros(total, jerseyMonth(new Date().toISOString()))).filter(([m]) => m >= TYPEFORM_FROM);
     await tx(async c => {
       await c.query("DELETE FROM metrics WHERE metric = $1 AND source = 'Typeform'", [metric]);
       for (const [month, value] of months) await upsertMetric(c, { month, metric, value, source: 'Typeform', rank: 0 });
