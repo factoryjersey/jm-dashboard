@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { model, label, shift, lastYear, addMonths } from '../public/periods.js';
+import { model, label, shift, lastYear, addMonths, fillZeros } from '../public/periods.js';
 
 const m = (month, metric, value, note) => ({ month: month + '-01', metric, value, source: 't', note });
 const base = { metrics: [], published: [], spend: [] };
@@ -52,4 +52,8 @@ test('a published quarter wins, and the differing monthly total is reported', ()
 test('ratios divide totals, not averages of months', () => {
   const d = { ...base, metrics: [['2026-07', 10, 100], ['2026-08', 10, 1000], ['2026-09', 10, 100]].flatMap(([k, a, s]) => [m(k, 'applications', a), m(k, 'sessions', s)]) };
   assert.equal(model(d, '2026-12-26').get(Q('2026-07'), 'conversion').value, 2.5);
+});
+
+test('months without responses count as zero', () => {
+  assert.deepEqual(fillZeros({ '2025-12-01': 2, '2026-02-01': 1 }, '2026-03-01'), { '2025-12-01': 2, '2026-01-01': 0, '2026-02-01': 1, '2026-03-01': 0 });
 });

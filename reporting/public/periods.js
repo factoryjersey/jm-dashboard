@@ -20,6 +20,13 @@ export const label = (p, long = true) => {
   return long ? `${LONG[+p.key.slice(5, 7) - 1]} ${y}` : `${shortMonth(p.key)} ${y}`;
 };
 
+// A form with no responses in a month had 0 enquiries; it is not missing data.
+export function fillZeros(counts, until) {
+  const out = {}, first = Object.keys(counts).sort()[0];
+  for (let k = first; k && k <= until; k = addMonths(k, 1)) out[k] = counts[k] ?? 0;
+  return out;
+}
+
 export const RATIOS = {
   conversion: { top: 'applications', bottom: 'sessions', scale: 100 },
   cpc: { top: 'ad_spend', bottom: 'ad_clicks', scale: 1 },

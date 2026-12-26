@@ -2,6 +2,7 @@
 // stored data once. Each source is independent: one failing never blocks the others.
 import { OAuth2Client } from 'google-auth-library';
 import { pool, tx, upsertMetric } from './db.js';
+import { fillZeros } from './public/periods.js';
 
 const env = process.env;
 const LIVE_FROM = env.LIVE_FROM || '2026-09-01'; // earlier months are verified history
@@ -49,7 +50,7 @@ async function typeform() {
   const out = [];
   for (const [metric, form] of Object.entries(forms)) {
     if (!form) continue;
-    const counts = await countForm(form);
+    const counts = fillZeros(await countForm(form), jerseyMonth(new Date().toISOString()));
     const from = metric === 'applications' ? LIVE_FROM : '2000-01-01';
     const months = Object.entries(counts).filter(([m]) => m >= from);
     await tx(async c => { for (const [month, value] of months) await upsertMetric(c, { month, metric, value, source: 'Typeform', rank: 2 }); });
