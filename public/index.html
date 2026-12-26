@@ -66,6 +66,7 @@ var YS=[2019,2020,2021,2022,2023,2024,2025,2026],MS={1:'Jan',2:'Feb',3:'Mar',4:'
 var ys=document.getElementById('ys');YS.forEach(function(y){var o=document.createElement('option');o.value=y;o.text=y;if(y===2026)o.selected=true;ys.appendChild(o)});
 var ch={},st={year:2026,quarter:3,cmp:'yoy'};
 function dc(i){if(ch[i]){ch[i].destroy();delete ch[i]}}
+function ft(u,t){t=t||8000;var c=new AbortController();setTimeout(function(){c.abort()},t);return fetch(u,{signal:c.signal}).then(function(r){return r.json()}).catch(function(){return{}})}
 function mc(i,t,l,ds,o){
 dc(i);var c=document.getElementById(i);if(!c)return;
 var cfg={type:t,data:{labels:l,datasets:ds.map(function(d){return Object.assign({},d,{borderWidth:1.5,borderRadius:3,pointRadius:1.5,pointHoverRadius:3})})}};
@@ -84,13 +85,13 @@ var y=st.year,q=st.quarter,cp=st.cmp;var ms=mq(q),ns=ms.map(function(m){return M
 var cy=cp==='yoy'?Math.max(y-1,2019):y;
 var cq=cp==='yoy'?q:q>1?q-1:0;
 var r=await Promise.all([
-fetch('/api/ga4?year='+y+'&quarter='+q).then(function(r){return r.json()}).catch(function(){return{}}),
-fetch('/api/stats?year='+y+'&quarter='+q).then(function(r){return r.json()}).catch(function(){return{}}),
-fetch('/api/typeform?year='+y+'&quarter='+q).then(function(r){return r.json()}).catch(function(){return{}}),
-fetch('/api/google-ads?year='+y+'&quarter='+q).then(function(r){return r.json()}).catch(function(){return{}}),
-Promise.all([2021,2022,2023,2024,2025,2026].map(function(y){return fetch('/api/stats?year='+y).then(function(r){return r.json()}).catch(function(){return{}})})).then(function(a){var r=[];a.forEach(function(s){for(var m in s.byMonth||{}){for(var k in s.byMonth[m]){r.push({year:s.year,month:parseInt(m),metric_key:k,metric_value:s.byMonth[m][k]})}}});return r})
+ft('/api/ga4?year='+y+'&quarter='+q),
+ft('/api/stats?year='+y+'&quarter='+q),
+ft('/api/typeform?year='+y+'&quarter='+q),
+ft('/api/google-ads?year='+y+'&quarter='+q),
 ]);
-var g=r[0],st=r[1],tf=r[2],ad=r[3],sa=r[4];
+var g=r[0],st=r[1],tf=r[2],ad=r[3];
+var sa=await Promise.all([2021,2022,2023,2024,2025,2026].map(function(y){return ft('/api/stats?year='+y,5000)})).then(function(a){var r=[];a.forEach(function(s){for(var m in s.byMonth||{}){for(var k in s.byMonth[m]){r.push({year:s.year,month:parseInt(m),metric_key:k,metric_value:s.byMonth[m][k]})}}});return r});
 var rows=[];for(var m in st.byMonth||{}){for(var k in st.byMonth[m]){rows.push({year:y,month:parseInt(m),metric_key:k,metric_value:st.byMonth[m][k]})}}
 var live=g.status==='live';document.getElementById('dot').style.background=live?'#22c55e':'#f9b233';
 var gt=g.totals||{},bm=g.byMonth||{},srcs=g.sources||[];
@@ -101,7 +102,7 @@ var apps=m9.apps_annual||sr(sa,y,'apps_annual')||sr(rows,y,'applications')||0;
 var enq=m9.total_enquiries_annual||sr(sa,y,'total_enquiries_annual')||0;
 var msp=m9.media_spend_annual||sr(sa,y,'media_spend_annual')||0;
 var adt=ad.totals||{};var ac=adt.cost||0;var ack=adt.clicks||0;var aimp=adt.impressions||0;
-var cmp=await fetch('/api/ga4?year='+cy+'&quarter='+cq).then(function(r){return r.json()}).catch(function(){return{}});
+var cmp=await ft('/api/ga4?year='+cy+'&quarter='+cq);
 var ct=cmp.totals||{};var cs=ct.sessions||0;
 // Compare year - also try from current stats
 var c9=stm['9']||{};
