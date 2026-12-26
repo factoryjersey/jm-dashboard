@@ -1,0 +1,60 @@
+# Jersey Mutual marketing report
+
+Monthly and quarterly reporting on a Postgres dataset. Runs as its own Railway service with
+root directory `/reporting`. The original dashboard in the repository root is separate.
+
+**This repository is public. Never commit client figures or secrets.** Data is loaded into the
+database through the import endpoint; `seed*.json` is ignored by git.
+
+## Variables
+
+| Name | Purpose |
+|---|---|
+| `DATABASE_URL` | Postgres connection |
+| `ALLOWED_EMAILS` | Addresses that may sign in, separated by commas. Taking one off signs that person out |
+| `RESEND_API_KEY` | Sends the login codes. A send-only key is enough |
+| `LOGIN_FROM` | Sender of the login codes, on a domain verified in Resend |
+| `SESSION_SECRET` | Signs the login cookie. Changing it signs everyone out |
+| `IMPORT_TOKEN` | Bearer token for `/api/import`, `/api/sync` and `/api/legacy` |
+| `OLD_DASHBOARD_URL` | Optional. Its stored data is copied once into `legacy_snapshot` |
+| `TYPEFORM_PAT`, `GA4_*`, `GOOGLE_ADS_*` | Live sources, same names as the original dashboard |
+| `GOOGLE_ADS_DEVELOPER_TOKEN` | Sent to the Google Ads API when set |
+| `TYPEFORM_APPLICATION_FORMS` | Optional. Comma-separated application form ids, added together |
+| `TYPEFORM_CONTACT_FORM`, `TYPEFORM_CALLBACK_FORM` | Optional form ids, adds those enquiry routes |
+
+## Data
+
+Live sources sync at start-up and every six hours. Typeform is the source of truth for
+applications, contact forms and callbacks, and all its history is recounted each time. GA4 and
+Google Ads refresh months from `LIVE_FROM` (default 2026-09-01); earlier months are verified
+history. `metrics` keeps every source's value and the `monthly_report` view picks one: 0 Typeform
+or known gap, 1 verified report, 2 live API, 3 fallback. Quarters add up their months. `published`
+whole-quarter figures are used only where the months are not held. Published
+applications from before the online form are ignored, because those reports counted every quote.
+
+Jersey Mutual's quotes, renewals and policy figures come from its Sales Activity reports and are
+imported by hand: `metrics` for the monthly variables, `quote_sources` for where quotes came from.
+Figures before March 2024 come from the hand-kept quotation log that came before those reports.
+The `route_*` metrics are the referral, digital, offline and other split in Factory's monthly
+campaign reports up to January 2024. They count quotes, so they never stand in for applications.
+
+    curl -X POST "$URL/api/import" -H "Authorization: Bearer $IMPORT_TOKEN" \
+      -H 'Content-Type: application/json' --data-binary @seed.json
+
+## Signing in
+
+People enter their address and get a six-digit code by email. It lasts 10 minutes, works once and
+allows five tries. Only `ALLOWED_EMAILS` are sent one; the page answers the same for any address.
+
+`npm test` covers the period arithmetic and the login.
+
+## Since January 2021
+
+Factory began work in January 2021 (`START` in `public/periods.js`). Each figure is compared with
+the average of every complete period from then up to the one before it, once there is a year of them.
+The "Since 2021" view sets the first 12 complete months in a row against the latest 12, with 2020 as the year before where all 12 months are held. Counts from
+the previous website's form are `annual` rows with section `old_form`. They are only mentioned in the
+notes, because no full monthly record has been found.
+
+"How enquiries arrived" uses the `route_*` metrics up to January 2024, then `quote_sources` matched to
+the same routes by `ROUTE_SOURCES`. Monthly breakdowns win over longer ones that cover the same months.
