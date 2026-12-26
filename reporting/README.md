@@ -60,4 +60,4 @@ notes, because no full monthly record has been found.
 the same routes by `ROUTE_SOURCES`. Monthly breakdowns win over longer ones that cover the same months.
 
 "Year by year" and "How enquiries arrived" show calendar years only when all 12 months are finished and held.
-Any other year shows n/a.
+Any other year shows n/a. In years with no route split, Digital shows Typeform's count, marked as such and without a share.

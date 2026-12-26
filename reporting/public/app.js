@@ -335,14 +335,18 @@ function routeYears() {
   const quotes = M.annual('quotes_issued'), years = quotes.length ? quotes.map(q => ({ year: q.year, quotes: q.value, split: held.find(y => y.year === q.year && whole(y)) })) : [];
   const keys = Object.keys(ROUTE_NAMES).filter(k => years.some(y => y.split?.counts[k])), part = held.filter(y => !whole(y));
   const total = y => y.split?.total ?? y.quotes, forms = M.annual('applications');
-  // Submitted forms, not quotes, so this row sits beside the routes and stays out of their total and shares.
-  const online = `<tr><th scope="row">Online applications<small>counted by Typeform</small></th>${years.map(y => { const v = forms.find(f => f.year === y.year)?.value; return `<td class="n">${v == null ? NA : num(v)}</td>`; }).join('')}</tr>`;
+  // With no split for the year, Digital shows Typeform's count. That is forms sent, not quotes, so it has no share.
+  const cell = (y, k) => {
+    if (y.split) return `${num(y.split.counts[k])}<small>${share(y.split.counts[k], y.split.total)}</small>`;
+    const v = k === 'digital' ? forms.find(f => f.year === y.year)?.value : null;
+    return v == null ? NA : `${num(v)}<small>Typeform</small>`;
+  };
   const now = M.thisMonth.slice(0, 4), soFar = Array.from({ length: +M.thisMonth.slice(5, 7) }, (_, i) => M.get({ view: 'month', key: addMonths(`${now}-01-01`, i) }, 'applications').value ?? 0).reduce((a, b) => a + b, 0);
   return `<section><h2>How enquiries arrived</h2><p class="sub">Enquiries that led to a quote, and each route's share of the year. n/a means the split is not held for the whole year.</p><div class="scroll"><table>
     <thead><tr><th>Route</th>${years.map(y => `<th class="n">${y.year}${beforeFactory(y.year)}</th>`).join('')}</tr></thead>
-    <tbody>${keys.map(k => `<tr><th scope="row">${ROUTE_NAMES[k]}</th>${years.map(y => `<td class="n">${y.split ? `${num(y.split.counts[k])}<small>${share(y.split.counts[k], y.split.total)}</small>` : NA}</td>`).join('')}</tr>${k === 'digital' ? online : ''}`).join('')}</tbody>
+    <tbody>${keys.map(k => `<tr><th scope="row">${ROUTE_NAMES[k]}</th>${years.map(y => `<td class="n">${cell(y, k)}</td>`).join('')}</tr>`).join('')}</tbody>
     <tfoot><tr><th>All routes</th>${years.map(y => `<td class="n">${total(y) == null ? NA : num(total(y))}</td>`).join('')}</tr></tfoot></table></div>
-    <p class="after">Online applications are every form sent through the website, whether or not it became a quote. Digital counts quotes logged as digital, so the two differ and online applications are not in the total or the shares. Typeform started in May 2023.${soFar ? ` There have been ${num(soFar)} applications so far in ${now}.` : ''}</p>
+    <p class="after">Digital changes basis after 2023. Up to 2023 it is quotes logged as digital. From 2024 it is every application sent through the website, counted by Typeform, whether or not it became a quote. The two are not like for like, so the Typeform years have no share of all routes.${soFar ? ` There have been ${num(soFar)} applications so far in ${now}.` : ''}</p>
     <p class="after">Factory's monthly reports split enquiries by route up to January 2024, then counted online applications only. A total with no split is the number of quotes Jersey Mutual issued.</p>
     ${part.length ? `<p class="after">Months held with a split: ${part.map(y => `${y.year}, ${monthRuns(y.months)}`).join('; ')}. The monthly and quarterly pages show them under Where quotes came from.</p>` : ''}
     <p class="after">Referral is recommendations, existing members and former members. Digital is the website, Google, Facebook and online ads. Offline is television, radio and print.</p></section>`;
