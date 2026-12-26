@@ -6,6 +6,7 @@
   "deploy": {
     "startCommand": "node server.js",
     "healthcheckPath": "/api/stats",
-    "restartPolicyType": "ON_FAILURE"
+    "restartPolicyType": "ON_FAILURE",
+    "requiredMountPath": "/app/data"
   }
 }
