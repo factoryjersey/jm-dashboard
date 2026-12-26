@@ -1,4 +1,4 @@
-import { model, months, shift, lastYear, label, shortMonth, quarterOf, addMonths, jmQuarter, WEIGHTED, SALES } from './periods.js';
+import { model, months, shift, lastYear, label, shortMonth, quarterOf, addMonths, jmQuarter, WEIGHTED, SALES, ROUTES } from './periods.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -44,8 +44,13 @@ const METRICS = {
   policy_count: { name: 'Policies in force', f: num, up: 'good', group: 'Overall position' },
   total_sums_insured: { name: 'Total sums insured', f: mil, group: 'Overall position' },
   gwp: { name: 'Gross written premium', f: gbp, up: 'good', group: 'Overall position' },
+  route_total: { name: 'All enquiries, monthly reports', f: num },
+  route_referral: { name: 'Referral enquiries', f: num },
+  route_digital: { name: 'Digital enquiries', f: num },
+  route_offline: { name: 'Offline enquiries', f: num },
+  route_other: { name: 'Other enquiries', f: num },
 };
-const MARKETING = Object.keys(METRICS).filter(k => !METRICS[k].group);
+const MARKETING = Object.keys(METRICS).filter(k => !METRICS[k].group && !ROUTES.includes(k));
 const KPIS = ['applications', 'sessions', 'conversion', 'ad_spend', 'media_spend'];
 const SALES_KPIS = ['quotes_issued', 'strike_rate', 'new_premium', 'retention', 'net_premium'];
 // Before March 2024 Jersey Mutual reported new business only.
@@ -170,6 +175,19 @@ function quoteSources() {
     ${meterTable(['Source', 'Quotes', 'Share', ...took ? ['Taken up'] : []], q.rows.map(r => [r.source, num(r.quotes), share(r.quotes, q.quotes), ...took ? [num(r.taken)] : [], r.quotes / max]))}${out.map(t => `<p class="after">${t}</p>`).join('')}</section>`;
 }
 
+// The split in Factory's own monthly reports, beside the forms Typeform counted.
+function routes() {
+  const total = M.get(p, 'route_total');
+  if (total.value == null) return '';
+  const ly = lastYear(p), before = k => M.get(ly, k).status === 'ok' ? show(ly, k) : '–', rows = ROUTES.slice(1).map(k => [k, M.get(p, k).value]);
+  const max = Math.max(1, ...rows.map(r => r[1]));
+  const split = meterTable(['Route', 'Enquiries', 'Share', label(ly, false)], rows.map(([k, v]) => [METRICS[k].name.replace(' enquiries', ''), num(v), share(v, total.value), before(k), v / max]),
+    `<tfoot><tr><th>Total</th><td></td><td class="n">${num(total.value)}</td><td></td><td class="n">${before('route_total')}</td></tr></tfoot>`);
+  return `<div><h2 class="part">Enquiries in the monthly reports</h2><p class="lede small">Factory's monthly campaign reports split enquiries by route until January 2024. They counted quotes, so digital means a quote that came from the website, Google or social media, not a completed online form.</p></div>
+    <div class="two"><section><h2>How enquiries came in</h2><p class="sub">${label(p)}${total.status === 'partial' ? `, ${total.note}` : ''}.</p>${split}</section>
+    ${pair('routes', ['route_digital', 'Digital enquiries, monthly reports'], ['applications', 'Typeform applications'], 'Digital enquiries and online applications', 'Typeform counts every completed form from May 2023. Not every form became a quote.')}</div>`;
+}
+
 function sales() {
   const last = M.latestSales(p.view);
   if (!last) return '';
@@ -269,7 +287,7 @@ function notes() {
   out.push('Typeform is the source of truth for applications, contact forms and callbacks. Test entries are removed.');
   if (p.view === 'quarter' && p.key < '2024-10-01') out.push('The online form started in May 2023. Quarterly reports up to Q3 2023 counted every quote Jersey Mutual issued as an application, so those figures are shown here as quotes issued.');
   if (p.key >= NEW_SYSTEM && lastYear(p).key < NEW_SYSTEM && M.get(p, 'quotes_issued').value != null) out.push('Jersey Mutual moved to a new system in March 2024. Its quote figures before then come from a log kept by hand, so compare across that change with care.');
-  out.push(...M.notesFor(p, SALES));
+  out.push(...M.notesFor(p, [...SALES, ...ROUTES]));
   for (const s of data.syncs.filter(s => s.source !== 'Old dashboard')) out.push(s.ok ? `${s.source} last updated ${new Date(s.ran_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Jersey' })}.` : `${s.source} could not be updated on the last attempt, so its recent months may be missing.`);
   return `<div class="notes"><h2>About these figures</h2><ul>${out.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
 }
@@ -286,7 +304,7 @@ function render() {
     <div class="two">${trend('applications', 'Online applications', 'Completed application forms.')}${p.view === 'quarter' ? sameQuarter() : trend('conversion', 'Applications per 100 sessions', 'How often a visit ends in an application.')}
     ${trend('sessions', 'Website sessions', 'Visits recorded by Google Analytics.')}${trend('ad_spend', 'Google Ads spend', 'What Google charged, before any mark-up or tax.')}</div>
     ${table(MARKETING, 'The figures', 'Change is shown only between finished periods with complete data.')}<div class="two">${channels()}${spend()}</div>`;
-  $('#app').innerHTML = `<h1>${label(p)}</h1><p class="lede">${esc(lede())}</p>${marketing}${sales()}${placements()}${p.view === 'quarter' ? financialYear() : ''}${notes()}`;
+  $('#app').innerHTML = `<h1>${label(p)}</h1><p class="lede">${esc(lede())}</p>${marketing}${routes()}${sales()}${placements()}${p.view === 'quarter' ? financialYear() : ''}${notes()}`;
 }
 
 function csv() {

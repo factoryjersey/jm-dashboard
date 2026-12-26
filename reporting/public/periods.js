@@ -43,6 +43,8 @@ const NET = ['net_policies', 'net_premium'];
 export const SALES = ['premium_invited', 'renewals_invited', 'renewals_secured', 'retention', 'premium_lost', 'policies_lost',
   'quotes_issued', 'quotes_secured', 'strike_rate', 'buildings_insured', 'contents_insured', 'other_insured', 'new_premium',
   'enquiries', 'quoted_sum_insured', 'quoted_premium', 'quotes_buildings', 'index_linking', ...NET, ...READINGS];
+// How enquiries came in, as split in Factory's monthly campaign reports up to January 2024.
+export const ROUTES = ['route_total', 'route_referral', 'route_digital', 'route_offline', 'route_other'];
 // A period is offered once either of these is held for it.
 const ANCHORS = ['applications', 'quotes_issued'];
 export const isDifference = metric => metric in WEIGHTED || NET.includes(metric);
@@ -89,7 +91,7 @@ export function model(data, now) {
     // Whole-quarter figures stand in only where the months behind them are not held.
     const q = p.view === 'quarter' ? publishedFor(p, metric) : null;
     if (q) return { value: q.value, status: 'ok', source: q.source };
-    if (have.length && SALES.includes(metric)) return { value: sum, status: 'partial', source, note: `${have.map(c => shortMonth(c.month)).join(' and ')} only` };
+    if (have.length && (SALES.includes(metric) || ROUTES.includes(metric))) return { value: sum, status: 'partial', source, note: `${have.map(c => shortMonth(c.month)).join(' and ')} only` };
     const note = cells.find(c => c?.note)?.note;
     return { value: null, status: 'missing', note: note ?? (have.length ? `${have.length} of ${ms.length} months recorded` : null) };
   }

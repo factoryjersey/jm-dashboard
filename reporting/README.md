@@ -35,6 +35,8 @@ applications from before the online form are ignored, because those reports coun
 Jersey Mutual's quotes, renewals and policy figures come from its Sales Activity reports and are
 imported by hand: `metrics` for the monthly variables, `quote_sources` for where quotes came from.
 Figures before March 2024 come from the hand-kept quotation log that came before those reports.
+The `route_*` metrics are the referral, digital, offline and other split in Factory's monthly
+campaign reports up to January 2024. They count quotes, so they never stand in for applications.
 
     curl -X POST "$URL/api/import" -H "Authorization: Bearer $IMPORT_TOKEN" \
       -H 'Content-Type: application/json' --data-binary @seed.json

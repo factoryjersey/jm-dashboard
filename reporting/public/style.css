@@ -98,6 +98,7 @@ td small { display: block; font-size: 13px; color: var(--ink-2); }
   .bar strong { flex-basis: 100%; }
   .bar .print, .bar .csv { display: none; }
   .hide-s { display: none; }
+  .meter { min-width: 60px; }
   table { font-size: 14px; }
   th, td { padding-right: 8px; } .n { padding-left: 8px; }
   .n { white-space: normal; }

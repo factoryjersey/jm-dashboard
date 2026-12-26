@@ -61,6 +61,11 @@ test('part of a quarter of sales figures says which months, and is not compared'
   assert.equal(model(whole, '2026-12-26').get(Q('2026-07'), 'quotes_issued').value, 20);
 });
 
+test('part of a quarter of the report split says which months', () => {
+  const g = model({ ...base, metrics: [m('2024-01', 'route_digital', 6)] }, '2026-12-26').get(Q('2024-01'), 'route_digital');
+  assert.deepEqual([g.value, g.status, g.note], [6, 'partial', 'Jan only']);
+});
+
 test('policies in force are the latest reading, never a sum', () => {
   const d = { ...base, metrics: [m('2025-10', 'policy_count', 300), m('2025-11', 'policy_count', 290)] };
   assert.equal(model(d, '2026-12-26').get(Q('2025-10'), 'policy_count').value, 290);
