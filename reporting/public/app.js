@@ -231,7 +231,6 @@ function sales() {
     <dl class="kpis">${(full ? SALES_KPIS : QUOTE_KPIS).map(kpi).join('')}</dl>
     <div class="two">${quotes}${premium}
     ${trend('strike_rate', 'Strike rate', 'Share of quotes issued that were secured.')}${full ? trend('retention', 'Retention rate', 'Share of invited policies that renewed.') : quoteSources()}</div>
-    ${table(Object.keys(METRICS).filter(k => METRICS[k].group), 'Everything Jersey Mutual tracks', 'Rates change in percentage points and net figures by an amount.')}
     ${full ? `<div class="two">${quoteSources()}</div>` : ''}`;
 }
 
@@ -297,7 +296,7 @@ function table(all, title, sub) {
   const keys = all.filter(k => [p, ly, pr, ...isYear() ? cols : []].some(x => M.get(x, k).value != null));
   return `<section><h2>${title}</h2><p class="sub">${sub}</p><div class="scroll"><table>
     <thead><tr><th></th>${cols.map(c => `<th class="n hide-s">${isYear() ? `Q${quarterOf(c.key)}` : shortMonth(c.key)}</th>`).join('')}<th class="n">${label(p, false)}</th>${prev ? `<th class="n hide-s">${label(pr, false)}</th>` : ''}<th class="n">${label(ly, false)}</th><th class="n">On the year</th><th class="n">On average since ${START_PERIOD()}</th></tr></thead>
-    <tbody>${keys.map((k, i) => `${METRICS[k].group && METRICS[k].group !== METRICS[keys[i - 1]]?.group ? `<tr class="group"><th colspan="${cols.length + 5 + prev}">${METRICS[k].group}</th></tr>` : ''}<tr><th scope="row">${nameOf(k)}</th>${cols.map(c => `<td class="n hide-s">${inCol(c, k)}</td>`).join('')}<td class="n"><b>${show(p, k)}</b>${part(p, k)}</td>${prev ? `<td class="n hide-s">${show(pr, k)}${part(pr, k)}</td>` : ''}<td class="n">${show(ly, k)}${part(ly, k)}</td><td class="n">${moved(k, M.change(p, ly, k)) ?? '–'}</td><td class="n">${averaged(k)}</td></tr>`).join('')}</tbody></table></div></section>`;
+    <tbody>${keys.map(k => `<tr><th scope="row">${nameOf(k)}</th>${cols.map(c => `<td class="n hide-s">${inCol(c, k)}</td>`).join('')}<td class="n"><b>${show(p, k)}</b>${part(p, k)}</td>${prev ? `<td class="n hide-s">${show(pr, k)}${part(pr, k)}</td>` : ''}<td class="n">${show(ly, k)}${part(ly, k)}</td><td class="n">${moved(k, M.change(p, ly, k)) ?? '–'}</td><td class="n">${averaged(k)}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
 
 function placements() {
