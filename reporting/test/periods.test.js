@@ -143,3 +143,10 @@ test('periods before online applications are offered when quotes are held', () =
   const d = { ...base, metrics: [m('2018-01', 'quotes_issued', 5), m('2024-01', 'applications', 3), m('2024-02', 'ad_clicks', 3)] };
   assert.deepEqual(model(d, '2026-12-26').periods('month').map(p => p.key), ['2018-01-01', '2024-01-01']);
 });
+
+test('a calendar year has a figure only when all 12 months are finished and held', () => {
+  const x = model({ ...base, metrics: [...run('2024-02', 11, 'quotes_issued', () => 10), ...run('2025-01', 24, 'quotes_issued', () => 10), ...run('2025-01', 24, 'strike_rate', () => 40)] }, '2026-12-26');
+  const by = k => Object.fromEntries(x.annual(k).map(y => [y.year, y.value]));
+  assert.deepEqual(by('quotes_issued'), { 2020: null, 2021: null, 2022: null, 2023: null, 2024: null, 2025: 120, 2026: null });
+  assert.equal(by('strike_rate')[2025], 40);
+});

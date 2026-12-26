@@ -169,6 +169,16 @@ export function model(data, now) {
     return out;
   }
 
+  // Each calendar year's total or rate, from the year before Factory. Null unless all 12 months are finished and held.
+  function annual(metric) {
+    const out = [];
+    for (let y = +BEFORE.slice(0, 4); y <= +thisMonth.slice(0, 4); y++) {
+      const list = held(metric, `${y}-01-01`, `${y}-12-01`);
+      out.push({ year: y, value: list.length === 12 ? together(list, metric) : null });
+    }
+    return out;
+  }
+
   function periods(view) {
     const start = m => view === 'quarter' ? quarterStart(m) : m;
     const keys = data.metrics.filter(m => ANCHORS.includes(m.metric) && m.value != null).map(m => start(m.month));
@@ -237,5 +247,5 @@ export function model(data, now) {
     }
     return out;
   }
-  return { get, change, routesByYear, sinceStart, growth, yearly, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
+  return { get, change, annual, routesByYear, sinceStart, growth, yearly, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
 }

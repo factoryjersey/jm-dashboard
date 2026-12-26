@@ -58,3 +58,6 @@ notes, because no full monthly record has been found.
 
 "How enquiries arrived" uses the `route_*` metrics up to January 2024, then `quote_sources` matched to
 the same routes by `ROUTE_SOURCES`. Monthly breakdowns win over longer ones that cover the same months.
+
+"Year by year" and "How enquiries arrived" show calendar years only when all 12 months are finished and held.
+Any other year shows n/a.

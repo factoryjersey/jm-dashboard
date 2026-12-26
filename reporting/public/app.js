@@ -310,25 +310,42 @@ function yearChart(k) {
   if (pts.every(q => q.a.value == null)) return '';
   return `<section><h2>${METRICS[k].name}</h2><p class="sub">${rated ? 'For each year as a whole.' : 'Average month in each year.'}</p>${bars(`year-${k}`, pts, METRICS[k].f)}${pts.some(q => q.a.status === 'partial') ? '<p class="after">Dashed bars cover only part of the year.</p>' : ''}</section>`;
 }
-// How enquiries reached Jersey Mutual each year. Shares let a part year sit beside a whole one.
+const NA = '<span class="na">n/a</span>', beforeFactory = y => y < +START.slice(0, 4) ? '<small>before Factory</small>' : '';
+// Whole calendar years only. A year with any month missing shows n/a, never a part total.
+function annualTable() {
+  const rows = Object.keys(METRICS).filter(k => !ROUTES.includes(k)).map(k => [k, M.annual(k)]).filter(([, l]) => l.some(y => y.value != null));
+  if (!rows.length) return '';
+  const years = rows[0][1].map(y => y.year);
+  let group;
+  const head = k => { const g = METRICS[k].group ?? 'Marketing'; if (g === group) return ''; group = g; return `<tr class="group"><th colspan="${years.length + 1}">${g}</th></tr>`; };
+  return `<section><h2>Year by year</h2><p class="sub">The total for each calendar year, or the rate for the year as a whole. n/a means at least one month of that year is missing or not finished.</p><div class="scroll"><table>
+    <thead><tr><th>Measure</th>${years.map(y => `<th class="n">${y}${beforeFactory(y)}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(([k, l]) => `${head(k)}<tr><th scope="row">${METRICS[k].name}</th>${l.map(y => `<td class="n">${y.value == null ? NA : METRICS[k].f(y.value)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
+}
+// How enquiries reached Jersey Mutual in each whole year.
 const ROUTE_NAMES = { referral: 'Referral', digital: 'Digital', offline: 'Offline', other: 'Other', replacement: 'Replacement policy (CoT)' };
 function monthRuns(list) {
-  const runs = [], name = key => label({ view: 'month', key }, false).slice(0, 3);
+  const runs = [], name = key => label({ view: 'month', key }).split(' ')[0];
   for (const m of list) { const r = runs.at(-1); if (r && addMonths(r[1], 1) === m) r[1] = m; else runs.push([m, m]); }
-  return runs.map(([a, b]) => a === b ? name(a) : `${name(a)}–${name(b)}`).join(', ');
+  return runs.map(([a, b]) => a === b ? name(a) : `${name(a)} to ${name(b)}`).join(', ');
 }
 function routeYears() {
-  const years = M.routesByYear();
-  if (years.length < 2) return '';
-  const keys = Object.keys(ROUTE_NAMES).filter(k => years.some(y => y.counts[k]));
-  const col = y => `n${y === years.find(x => x.logged) ? ' turn' : ''}`;
-  const covers = y => y.year < +START.slice(0, 4) ? 'before Factory' : y.months.length === 12 ? 'whole year' : monthRuns(y.months);
-  return `<section><h2>How enquiries arrived</h2><p class="sub">Enquiries that led to a quote, and each route's share of the year. Compare shares, not counts, where only some months are held.</p><div class="scroll"><table>
-    <thead><tr><th>Route</th>${years.map(y => `<th class="${col(y)}">${y.year}<small>${covers(y)}</small></th>`).join('')}</tr></thead>
-    <tbody>${keys.map(k => `<tr><th scope="row">${ROUTE_NAMES[k]}</th>${years.map(y => `<td class="${col(y)}">${k === 'replacement' && !y.counts[k] ? '–' : `${num(y.counts[k])}<small>${share(y.counts[k], y.total)}</small>`}</td>`).join('')}</tr>`).join('')}</tbody>
-    <tfoot><tr><th>Total</th>${years.map(y => `<td class="${col(y)}">${num(y.total)}</td>`).join('')}</tr></tfoot></table></div>
-    <p class="after">The line marks a change of source. Up to January 2024 the split is from Factory's monthly reports. After that it is from Jersey Mutual's own quote sources, because the reports then counted online applications only. Its new system also counts quotes differently.</p>
-    <p class="after">Referral is recommendations, existing members and former members. Digital is the website, Google, Facebook and online ads. Offline is television, radio and print. Replacement policy (CoT) is a source Jersey Mutual added with its new system. For July and August 2026 Google was combined with other sources, so those are under Other.</p></section>`;
+  const held = M.routesByYear(), whole = y => y.months.length === 12;
+  if (!held.some(whole)) return '';
+  const quotes = M.annual('quotes_issued'), years = quotes.length ? quotes.map(q => ({ year: q.year, quotes: q.value, split: held.find(y => y.year === q.year && whole(y)) })) : [];
+  const keys = Object.keys(ROUTE_NAMES).filter(k => years.some(y => y.split?.counts[k])), part = held.filter(y => !whole(y));
+  const total = y => y.split?.total ?? y.quotes, forms = M.annual('applications');
+  // Submitted forms, not quotes, so this row sits beside the routes and stays out of their total and shares.
+  const online = `<tr><th scope="row">Online applications<small>counted by Typeform</small></th>${years.map(y => { const v = forms.find(f => f.year === y.year)?.value; return `<td class="n">${v == null ? NA : num(v)}</td>`; }).join('')}</tr>`;
+  const now = M.thisMonth.slice(0, 4), soFar = Array.from({ length: +M.thisMonth.slice(5, 7) }, (_, i) => M.get({ view: 'month', key: addMonths(`${now}-01-01`, i) }, 'applications').value ?? 0).reduce((a, b) => a + b, 0);
+  return `<section><h2>How enquiries arrived</h2><p class="sub">Enquiries that led to a quote, and each route's share of the year. n/a means the split is not held for the whole year.</p><div class="scroll"><table>
+    <thead><tr><th>Route</th>${years.map(y => `<th class="n">${y.year}${beforeFactory(y.year)}</th>`).join('')}</tr></thead>
+    <tbody>${keys.map(k => `<tr><th scope="row">${ROUTE_NAMES[k]}</th>${years.map(y => `<td class="n">${y.split ? `${num(y.split.counts[k])}<small>${share(y.split.counts[k], y.split.total)}</small>` : NA}</td>`).join('')}</tr>${k === 'digital' ? online : ''}`).join('')}</tbody>
+    <tfoot><tr><th>All routes</th>${years.map(y => `<td class="n">${total(y) == null ? NA : num(total(y))}</td>`).join('')}</tr></tfoot></table></div>
+    <p class="after">Online applications are every form sent through the website, whether or not it became a quote. Digital counts quotes logged as digital, so the two differ and online applications are not in the total or the shares. Typeform started in May 2023.${soFar ? ` There have been ${num(soFar)} applications so far in ${now}.` : ''}</p>
+    <p class="after">Factory's monthly reports split enquiries by route up to January 2024, then counted online applications only. A total with no split is the number of quotes Jersey Mutual issued.</p>
+    ${part.length ? `<p class="after">Months held with a split: ${part.map(y => `${y.year}, ${monthRuns(y.months)}`).join('; ')}. The monthly and quarterly pages show them under Where quotes came from.</p>` : ''}
+    <p class="after">Referral is recommendations, existing members and former members. Digital is the website, Google, Facebook and online ads. Offline is television, radio and print.</p></section>`;
 }
 function since() {
   const span12 = g => `${monthLabel(g.from)} to ${monthLabel(g.to)}`, rows = Object.keys(METRICS).filter(k => !ROUTES.includes(k)).map(k => [k, M.growth(k)]).filter(([, g]) => g?.change != null);
@@ -339,7 +356,7 @@ function since() {
     <thead><tr><th>Measure</th><th class="n">2020, before Factory</th><th class="n">First 12 months</th><th class="n">Latest 12 months</th><th class="n">Latest on first</th><th class="n">Latest on 2020</th></tr></thead>
     <tbody>${rows.map(([k, g]) => `<tr><th scope="row">${METRICS[k].name}</th><td class="n">${g.before == null ? '–' : METRICS[k].f(g.before)}</td><td class="n">${METRICS[k].f(g.first.value)}<small>${span12(g.first)}</small></td><td class="n">${METRICS[k].f(g.last.value)}<small>${span12(g.last)}</small></td><td class="n"><b class="${tone(k, g.change)}">${moved(k, g.change)}</b></td><td class="n">${g.onBefore == null ? '–' : `<b class="${tone(k, g.onBefore)}">${moved(k, g.onBefore)}</b>`}</td></tr>`).join('')}</tbody></table></div>
     ${waiting.length ? `<p class="after">Not enough history yet for two separate years: ${waiting.join(', ')}.</p>` : ''}</section>
-    ${routeYears()}
+    ${annualTable()}${routeYears()}
     <div class="two">${YEARLY.map(yearChart).join('')}</div>
     <div class="notes"><h2>About these figures</h2><ul>${[
       'Online applications are counted by Typeform from May 2023.' + (old.length ? ` The previous website had its own enquiry form. The monthly reports give ${old.map(a => `${num(a.value)} for ${a.line}`).join(', ')}. That was a different form with no full monthly record here, so it is not joined to the Typeform line.` : ''),
@@ -409,7 +426,7 @@ $('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1);
 $('#print').onclick = () => print(); $('#csv').onclick = csv;
 
 function fromHash() {
-  overview = location.hash === '#since';
+  overview = /^#since/.test(location.hash);
   const [, view, ym] = /^#(month|quarter)\/(\d{4}-\d{2})$/.exec(location.hash) ?? [];
   return M.periods(view ?? 'month').find(x => x.key === `${ym}-01`) ?? M.latest(view ?? 'month');
 }
