@@ -98,7 +98,8 @@ td small, th small { display: block; font-size: 13px; color: var(--ink-2); }
 }
 @media (max-width: 560px) {
   .wrap { padding-inline: 16px; }
-  .bar strong { flex-basis: 100%; }
+  .bar strong, .seg { flex-basis: 100%; }
+  .seg button { flex: auto; padding: 0 8px; white-space: nowrap; }
   .bar .print, .bar .csv { display: none; }
   .hide-s { display: none; }
   .meter { min-width: 60px; }

@@ -1,4 +1,4 @@
-import { model, months, shift, lastYear, label, shortMonth, quarterOf, addMonths, jmQuarter, WEIGHTED, SALES, ROUTES, START } from './periods.js';
+import { model, months, shift, lastYear, label, shortMonth, quarterOf, addMonths, startOf, listed, jmQuarter, WEIGHTED, SALES, ROUTES, READINGS, START } from './periods.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -57,7 +57,13 @@ const SALES_KPIS = ['quotes_issued', 'strike_rate', 'new_premium', 'retention', 
 const QUOTE_KPIS = ['quotes_issued', 'quotes_secured', 'strike_rate', 'quoted_premium', 'quoted_sum_insured'];
 const NEW_SYSTEM = '2024-03-01';
 
+const NA = '<span class="na">n/a</span>';
+
 let data, M, p;
+const isYear = () => p.view === 'year';
+const running = x => M.get(x, 'applications').status === 'progress';
+// 'January to November' for the months of a year up to key.
+const upTo = (key, long = true) => { const m = long ? monthName(key).split(' ')[0] : shortMonth(key); return key.slice(5, 7) === '01' ? m : `${long ? 'January' : 'Jan'} to ${m}`; };
 
 // Rates move in percentage points, net figures by an amount, everything else in per cent.
 const flat = (metric, v) => Math.abs(v) < (metric in WEIGHTED ? .05 : .5);
@@ -71,8 +77,13 @@ const tone = (metric, v) => {
   const up = METRICS[metric].up;
   return !up || v == null || flat(metric, v) ? '' : (v > 0) === (up === 'good') ? 'good' : 'bad';
 };
-const show = (per, metric) => { const g = M.get(per, metric); return g.value == null ? '–' : METRICS[metric].f(g.value); };
+const show = (per, metric) => { const g = M.get(per, metric); return g.value == null ? (per.view === 'year' ? NA : '–') : METRICS[metric].f(g.value); };
 
+// The running year is compared over its finished months only.
+function toDateLine(metric, g) {
+  const t = M.toDate(p, metric), y = label(lastYear(p)), end = g.to < M.thisMonth ? `<div class="c">To the end of ${monthName(g.to).split(' ')[0]}</div>` : '';
+  return end + (t?.change == null ? `<div class="c">No full figure for the same months of ${y}</div>` : `<div class="c"><b class="${tone(metric, t.change)}">${moved(metric, t.change)}</b> on ${upTo(t.to, false)} ${y}</div>`);
+}
 function kpi(metric) {
   const g = M.get(p, metric), ly = lastYear(p), pr = shift(p, -1);
   const line = (base, name) => {
@@ -82,9 +93,10 @@ function kpi(metric) {
   const avg = M.sinceStart(p, metric);
   const five = avg?.change == null ? '' : `<div class="c"><b class="${tone(metric, avg.change)}">${moved(metric, avg.change)}</b> on average since ${label(avg.from, false)}</div>`;
   const under = g.status === 'missing' ? `<div class="c">${esc(g.note ?? (metric === 'media_spend' ? 'No invoices loaded' : 'Not recorded'))}</div>`
+    : isYear() && g.status === 'progress' ? toDateLine(metric, g)
     : g.status === 'progress' ? '<div class="c">So far, period still running</div>'
     : g.status === 'partial' ? `<div class="c">${esc(g.note)}</div>`
-    : line(ly, label(ly, false)) + line(pr, label(pr, false)) + five || '<div class="c">Nothing earlier to compare</div>';
+    : line(ly, label(ly, false)) + (isYear() ? '' : line(pr, label(pr, false))) + five || `<div class="c">${isYear() && M.get(ly, metric).note ? `${label(ly)} is incomplete, so not compared` : 'Nothing earlier to compare'}</div>`;
   return `<div class="kpi"><dt>${METRICS[metric].name}</dt><dd><div class="v">${show(p, metric)}</div>${under}</dd></div>`;
 }
 
@@ -93,6 +105,10 @@ function lede() {
   if (a.value == null) {
     const q = M.get(p, 'quotes_issued');
     return `Online applications are not recorded for this period.${q.value != null ? ` Jersey Mutual issued ${num(q.value)} quotes${q.status === 'partial' ? ` (${q.note})` : ''}.` : ''}`;
+  }
+  if (isYear() && a.status === 'progress') {
+    const t = M.toDate(p, 'applications');
+    return `${num(a.value)} online applications so far in ${label(p)}.${t ? ` ${upTo(t.to)} had ${num(t.value)}, ${moved('applications', t.change).toLowerCase()} on ${num(t.last)} in the same months of ${label(lastYear(p))}.` : ''}`;
   }
   if (a.status === 'progress') return `${num(a.value)} online applications so far. This period is still running, so it is not compared with earlier ones.`;
   let s = `${num(a.value)} online applications`;
@@ -140,23 +156,25 @@ function bars(id, points, f) {
 const partNote = pts => pts.some(q => q.a.status === 'partial' || q.b?.status === 'partial') ? '<p class="after">Dashed bars cover only part of the quarter.</p>' : '';
 const tipLines = q => [q.title, ...[q.a, q.b].filter(Boolean).map(d => `${d.name}: ${d.value == null ? d.note ?? 'not recorded' : d.f(d.value)}${d.status === 'progress' ? ' so far' : d.status === 'partial' ? ` (${d.note})` : ''}`)];
 
+// The run of periods a chart covers: a year's own months, or the periods leading up to this one.
+const run = () => isYear() ? months(p).map(key => ({ view: 'month', key })) : Array.from({ length: p.view === 'quarter' ? 6 : 12 }, (_, i, n = p.view === 'quarter' ? 6 : 12) => shift(p, i - n + 1));
 function trend(metric, title, sub) {
-  const n = p.view === 'quarter' ? 6 : 12, f = METRICS[metric].f;
-  const pts = Array.from({ length: n }, (_, i) => shift(p, i - n + 1)).map(q => {
-    const side = r => ({ ...M.get(r, metric), f, name: label(r, false) });
-    return { label: q.view === 'quarter' ? `Q${quarterOf(q.key)} ${q.key.slice(2, 4)}` : shortMonth(q.key), title: METRICS[metric].name, on: q.key === p.key, a: side(q), b: side(lastYear(q)) };
+  const f = METRICS[metric].f;
+  const pts = run().map(q => {
+    const side = r => ({ ...isYear() ? M.inYear(r.key, metric) : M.get(r, metric), f, name: label(r, false) });
+    return { label: q.view === 'quarter' ? `Q${quarterOf(q.key)} ${q.key.slice(2, 4)}` : shortMonth(q.key), title: METRICS[metric].name, on: !isYear() && q.key === p.key, a: side(q), b: side(lastYear(q)) };
   });
   if (pts.every(q => q.a.value == null && q.b.value == null)) return '';
   return `<section><h2>${title}</h2><p class="sub">${sub}</p>
-    <div class="legend"><span><i style="background:var(--accent)"></i>${n === 12 ? 'Last 12 months' : 'Last 6 quarters'}</span><span><i style="background:var(--prior)"></i>Same period a year earlier</span></div>
+    <div class="legend"><span><i style="background:var(--accent)"></i>${isYear() ? label(p) : p.view === 'month' ? 'Last 12 months' : 'Last 6 quarters'}</span><span><i style="background:var(--prior)"></i>${isYear() ? label(lastYear(p)) : 'Same period a year earlier'}</span></div>
     ${bars(metric, pts, f)}${partNote(pts)}</section>`;
 }
 
 // Two different measures of the same unit side by side, over the same run of periods as trend().
 function pair(id, [ka, na], [kb, nb], title, sub) {
-  const n = p.view === 'quarter' ? 6 : 12, f = METRICS[ka].f;
-  const pts = Array.from({ length: n }, (_, i) => shift(p, i - n + 1)).map(q => ({
-    label: q.view === 'quarter' ? `Q${quarterOf(q.key)} ${q.key.slice(2, 4)}` : shortMonth(q.key), title: label(q), on: q.key === p.key,
+  const f = METRICS[ka].f;
+  const pts = run().map(q => ({
+    label: q.view === 'quarter' ? `Q${quarterOf(q.key)} ${q.key.slice(2, 4)}` : shortMonth(q.key), title: label(q), on: !isYear() && q.key === p.key,
     a: { ...M.get(q, ka), f, name: na }, b: { ...M.get(q, kb), f, name: nb } }));
   return `<section><h2>${title}</h2><p class="sub">${sub}</p>
     <div class="legend"><span><i style="background:var(--prior)"></i>${nb}</span><span><i style="background:var(--accent)"></i>${na}</span></div>
@@ -166,7 +184,7 @@ function pair(id, [ka, na], [kb, nb], title, sub) {
 const monthName = key => label({ view: 'month', key });
 const monthLabel = key => label({ view: 'month', key }, false);
 const monthRange = ms => ms.length === 1 ? monthName(ms[0])
-  : ms.at(-1) === addMonths(ms[0], ms.length - 1) ? `${monthName(ms[0])} to ${monthName(ms.at(-1))}` : ms.map(monthName).join(' and ');
+  : ms.at(-1) === addMonths(ms[0], ms.length - 1) ? `${monthName(ms[0])} to ${monthName(ms.at(-1))}` : ms.length < 4 ? listed(ms.map(monthName)) : `${ms.length} months between ${monthName(ms[0])} and ${monthName(ms.at(-1))}`;
 function quoteSources() {
   const q = M.quoteSources(p);
   if (!q) return '<section><h2>Where quotes came from</h2><p class="none">Jersey Mutual has not sent a source breakdown for this period.</p></section>';
@@ -194,16 +212,18 @@ function routes() {
 function sales() {
   const last = M.latestSales(p.view);
   if (!last) return '';
-  const full = ['retention', 'new_premium'].some(k => M.get(p, k).value != null), both = full || p.key >= NEW_SYSTEM;
+  // A year with gaps still has months worth showing, so it is judged on those.
+  const some = k => isYear() ? months(p).some(key => M.get({ view: 'month', key }, k).value != null) : M.get(p, k).value != null;
+  const full = ['retention', 'new_premium'].some(some), both = full || p.key >= NEW_SYSTEM;
   const head = `<h2 class="part">${both ? 'Quotes, renewals and policies' : 'Quotes and new business'}</h2>`;
-  if (!SALES.some(k => M.get(p, k).value != null)) return `<div>${head}<p class="lede small">${p.key > last.key
-    ? `Jersey Mutual has not sent figures for ${label(p)} yet. The latest are for <a href="#${last.view}/${last.key.slice(0, 7)}">${label(last)}</a>.` : `Jersey Mutual sent no figures for ${label(p)}.`}</p></div>`;
-  const quotes = M.get(p, 'applications').value != null
+  if (!SALES.some(some)) return `<div>${head}<p class="lede small">${p.key > last.key
+    ? `Jersey Mutual has not sent figures for ${label(p)} yet. The latest are for <a href="#${hash(last)}">${label(last)}</a>.` : `Jersey Mutual sent no figures for ${label(p)}.`}</p></div>`;
+  const quotes = some('applications')
     ? pair('won', ['quotes_issued', 'Quotes issued'], ['applications', 'Typeform applications'], 'Applications and quotes', 'Typeform applications beside all quotes Jersey Mutual issued, from any source.')
     : trend('quotes_issued', 'Quotes issued', 'All quotes Jersey Mutual issued, from any source.');
   const premium = full ? pair('premium', ['new_premium', 'New business premium'], ['premium_lost', 'Premium lost'], 'Premium won and lost', 'New business premium beside the premium of policies that did not renew.')
     : trend('quoted_premium', 'Premium quoted', 'Total premium of the quotes issued, whether or not they were taken up.');
-  return `<div>${head}<p class="lede small">From the results Jersey Mutual sends to Factory${p.view === 'quarter' ? `. This is ${jmQuarter(p.key)} in Jersey Mutual's financial year` : ''}.</p></div>
+  return `<div>${head}<p class="lede small">From the results Jersey Mutual sends to Factory${p.view === 'quarter' ? `. This is ${jmQuarter(p.key)} in Jersey Mutual's financial year` : isYear() ? '. A year is totalled only when no month is missing' : ''}.</p></div>
     <dl class="kpis">${(full ? SALES_KPIS : QUOTE_KPIS).map(kpi).join('')}</dl>
     <div class="two">${quotes}${premium}
     ${trend('strike_rate', 'Strike rate', 'Share of quotes issued that were secured.')}${full ? trend('retention', 'Retention rate', 'Share of invited policies that renewed.') : quoteSources()}</div>
@@ -216,6 +236,14 @@ function sameQuarter() {
     .map(x => ({ label: x.key.slice(0, 4), title: label(x), on: x.key === p.key, a: { ...M.get(x, 'applications'), f: num, name: 'Applications' } }));
   if (pts.length < 2) return '';
   return `<section><h2>Every Q${q} on record</h2><p class="sub">Online applications in the same quarter each year.</p>${bars('same', pts, num)}</section>`;
+}
+
+// Every calendar year with a figure. The running one is drawn as an outline.
+function everyYear(metric, title, sub) {
+  const pts = M.periods('year').map(x => ({ x, g: M.get(x, metric) })).filter(({ g }) => g.value != null)
+    .map(({ x, g }) => ({ label: label(x), title: label(x), on: x.key === p.key, a: { ...g, status: g.status === 'progress' ? 'partial' : g.status, note: 'so far', f: METRICS[metric].f, name: METRICS[metric].name } }));
+  if (pts.length < 2) return '';
+  return `<section><h2>${title}</h2><p class="sub">${sub}</p>${bars(`every-${metric}`, pts, METRICS[metric].f)}${pts.some(q => q.a.status === 'partial') ? '<p class="after">The dashed bar is the year so far.</p>' : ''}</section>`;
 }
 
 function channels() {
@@ -238,26 +266,32 @@ function spend() {
   const list = Object.entries(sum).sort((a, b) => b[1] - a[1]), tot = list.reduce((n, x) => n + x[1], 0);
   const body = list.length ? meterTable(['Item', 'Net of GST'], list.map(([k, v]) => [k, gbp(v), v / list[0][1]]), `<tfoot><tr><th>Total</th><td></td><td class="n">${gbp(tot)}</td></tr></tfoot>`)
     : '<p class="none">No media invoices are loaded for this period.</p>';
-  return `<section><h2>Media spend</h2><p class="sub">From Factory's media invoices, placed in the month each one covers.</p>${body}</section>`;
+  return `<section><h2>Media spend</h2><p class="sub">From Factory's media invoices, placed in the month each one covers.${isYear() && list.length ? ` Invoices are loaded for ${monthRange([...new Set(data.spend.map(s => s.month).filter(m => months(p).includes(m)))].sort())}.` : ''}</p>${body}</section>`;
 }
 
-const part = (x, k) => M.get(x, k).status === 'partial' ? `<small>${esc(M.get(x, k).note)}</small>` : '';
-const START_PERIOD = () => p.view === 'quarter' ? 'Q1 2021' : 'Jan 2021';
+const part = (x, k) => {
+  const g = M.get(x, k);
+  if (x.view === 'year' && g.value != null && g.to) return READINGS.includes(k) ? `<small>${esc(g.note)}</small>` : g.status === 'progress' ? `<small>${ytd(g.to)}</small>` : '';
+  return g.status === 'partial' ? `<small>${esc(g.note)}</small>` : '';
+};
+const ytd = to => to < M.thisMonth ? `YTD to ${shortMonth(to)}` : 'YTD';
+const START_PERIOD = () => ({ month: 'Jan 2021', quarter: 'Q1 2021', year: '2021' })[p.view];
 const averaged = k => {
   const a = M.sinceStart(p, k);
   return a?.change == null ? '–' : `${moved(k, a.change)}${a.from.key > START ? `<small>since ${label(a.from, false)}</small>` : ''}`;
 };
 function table(all, title, sub) {
-  const cols = p.view === 'quarter' ? months(p).map(key => ({ view: 'month', key })) : [];
-  const ly = lastYear(p), pr = shift(p, -1);
-  const keys = all.filter(k => [p, ly, pr].some(x => M.get(x, k).value != null));
+  const cols = p.view === 'quarter' ? months(p).map(key => ({ view: 'month', key })) : isYear() ? [0, 3, 6, 9].map(n => ({ view: 'quarter', key: addMonths(p.key, n) })) : [];
+  // A year's previous period is also last year, so that column is not repeated.
+  const ly = lastYear(p), pr = shift(p, -1), prev = !isYear();
+  const keys = all.filter(k => [p, ly, pr, ...isYear() ? cols : []].some(x => M.get(x, k).value != null));
   return `<section><h2>${title}</h2><p class="sub">${sub}</p><div class="scroll"><table>
-    <thead><tr><th></th>${cols.map(c => `<th class="n hide-s">${shortMonth(c.key)}</th>`).join('')}<th class="n">${label(p, false)}</th><th class="n hide-s">${label(pr, false)}</th><th class="n">${label(ly, false)}</th><th class="n">On the year</th><th class="n">On average since ${START_PERIOD()}</th></tr></thead>
-    <tbody>${keys.map((k, i) => `${METRICS[k].group && METRICS[k].group !== METRICS[keys[i - 1]]?.group ? `<tr class="group"><th colspan="${cols.length + 6}">${METRICS[k].group}</th></tr>` : ''}<tr><th scope="row">${METRICS[k].name}</th>${cols.map(c => `<td class="n hide-s">${show(c, k)}</td>`).join('')}<td class="n"><b>${show(p, k)}</b>${part(p, k)}</td><td class="n hide-s">${show(pr, k)}${part(pr, k)}</td><td class="n">${show(ly, k)}${part(ly, k)}</td><td class="n">${moved(k, M.change(p, ly, k)) ?? '–'}</td><td class="n">${averaged(k)}</td></tr>`).join('')}</tbody></table></div></section>`;
+    <thead><tr><th></th>${cols.map(c => `<th class="n hide-s">${isYear() ? `Q${quarterOf(c.key)}` : shortMonth(c.key)}</th>`).join('')}<th class="n">${label(p, false)}</th>${prev ? `<th class="n hide-s">${label(pr, false)}</th>` : ''}<th class="n">${label(ly, false)}</th><th class="n">On the year</th><th class="n">On average since ${START_PERIOD()}</th></tr></thead>
+    <tbody>${keys.map((k, i) => `${METRICS[k].group && METRICS[k].group !== METRICS[keys[i - 1]]?.group ? `<tr class="group"><th colspan="${cols.length + 5 + prev}">${METRICS[k].group}</th></tr>` : ''}<tr><th scope="row">${METRICS[k].name}</th>${cols.map(c => `<td class="n hide-s">${show(c, k)}${part(c, k)}</td>`).join('')}<td class="n"><b>${show(p, k)}</b>${part(p, k)}</td>${prev ? `<td class="n hide-s">${show(pr, k)}${part(pr, k)}</td>` : ''}<td class="n">${show(ly, k)}${part(ly, k)}</td><td class="n">${moved(k, M.change(p, ly, k)) ?? '–'}</td><td class="n">${averaged(k)}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
 
 function placements() {
-  const m = +p.key.slice(5, 7), all = data.placements.filter(x => x.year === +p.key.slice(0, 4) && x.quarter === quarterOf(p.key));
+  const m = +p.key.slice(5, 7), all = data.placements.filter(x => x.year === +p.key.slice(0, 4) && (isYear() || x.quarter === quarterOf(p.key)));
   const own = p.view === 'month' ? all.filter(x => x.month === m) : all;
   const list = own.length ? own : all.filter(x => !x.month);
   if (!list.length) return '';
@@ -267,7 +301,7 @@ function placements() {
 }
 
 function financialYear() {
-  const y = +p.key.slice(0, 4), start = +p.key.slice(5, 7) >= 10 ? y : y - 1, name = s => `${s}/${String(s + 1).slice(2)}`;
+  const y = +p.key.slice(0, 4), start = p.view === 'quarter' && +p.key.slice(5, 7) >= 10 ? y : y - 1, name = s => `${s}/${String(s + 1).slice(2)}`;
   const fy = name(start), at = (f, l, k) => data.annual.find(a => a.fy === f && a.line === l && a.kind === k)?.value;
   const lines = [...new Set(data.annual.filter(a => a.section === 'budget' && a.fy === fy).map(a => a.line))];
   if (!lines.length) return '';
@@ -281,7 +315,7 @@ function financialYear() {
 
 function notes() {
   const out = [], seen = new Set();
-  for (const x of [p, lastYear(p), shift(p, -1)]) for (const k of ['sessions', 'media_spend']) {
+  for (const x of [p, lastYear(p), shift(p, -1)]) for (const k of isYear() ? [] : ['sessions', 'media_spend']) {
     const g = M.get(x, k);
     if (g.status === 'missing' && g.note && !seen.has(x.key)) { seen.add(x.key); out.push(`${METRICS[k].name}, ${label(x)}: ${g.note}. This is left blank and kept out of comparisons.`); }
   }
@@ -290,12 +324,16 @@ function notes() {
     if (t != null) out.push(`${label(x)} applications: the quarterly report at the time said ${num(t)}. The count here is ${num(M.get(x, 'applications').value)}.`);
   }
   if (Object.keys(METRICS).some(k => M.sinceStart(p, k))) out.push('Factory started working with Jersey Mutual in January 2021. The average since then covers every complete period before this one. Figures that start later say so, and need a year behind them before an average is shown.');
+  if (isYear()) {
+    out.push('A finished year is totalled only when all 12 months are held, and shows n/a otherwise. The current year is the total so far, and its changes compare finished months with the same months of last year.');
+    if (p.key < '2025') out.push("Online applications are counted by Typeform from May 2023. Before that they are the digital enquiries in Factory's monthly reports, which were logged by hand as quotes, so part of the rise in 2023 and 2024 comes from the change of source.");
+  }
   const src = M.get(p, 'applications').source;
   if (src) out.push(`Applications: ${src}.`);
   const a = M.get(p, 'ad_spend').source; if (a) out.push(`Google Ads: ${a}.`);
   out.push('Typeform is the source of truth for applications, contact forms and callbacks. Test entries are removed.');
   if (p.view === 'quarter' && p.key < '2024-10-01') out.push('The online form started in May 2023. Quarterly reports up to Q3 2023 counted every quote Jersey Mutual issued as an application, so those figures are shown here as quotes issued.');
-  if (p.key >= NEW_SYSTEM && (lastYear(p).key < NEW_SYSTEM || M.sinceStart(p, 'quotes_issued')?.from.key < NEW_SYSTEM) && M.get(p, 'quotes_issued').value != null) out.push('Jersey Mutual moved to a new system in March 2024. Its quote figures before then come from a log kept by hand, so compare across that change with care.');
+  if (months(p).at(-1) >= NEW_SYSTEM && (isYear() && p.key < NEW_SYSTEM || lastYear(p).key < NEW_SYSTEM || M.sinceStart(p, 'quotes_issued')?.from.key < NEW_SYSTEM) && (isYear() || M.get(p, 'quotes_issued').value != null)) out.push('Jersey Mutual moved to a new system in March 2024. Its quote figures before then come from a log kept by hand, so compare across that change with care.');
   out.push(...M.notesFor(p, [...SALES, ...ROUTES]));
   for (const s of data.syncs.filter(s => s.source !== 'Old dashboard')) out.push(s.ok ? `${s.source} last updated ${new Date(s.ran_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Jersey' })}.` : `${s.source} could not be updated on the last attempt, so its recent months may be missing.`);
   return `<div class="notes"><h2>About these figures</h2><ul>${out.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
@@ -310,7 +348,7 @@ function yearChart(k) {
   if (pts.every(q => q.a.value == null)) return '';
   return `<section><h2>${METRICS[k].name}</h2><p class="sub">${rated ? 'For each year as a whole.' : 'Average month in each year.'}</p>${bars(`year-${k}`, pts, METRICS[k].f)}${pts.some(q => q.a.status === 'partial') ? '<p class="after">Dashed bars cover only part of the year.</p>' : ''}</section>`;
 }
-const NA = '<span class="na">n/a</span>', beforeFactory = y => y < +START.slice(0, 4) ? '<small>before Factory</small>' : '';
+const beforeFactory = y => y < +START.slice(0, 4) ? '<small>before Factory</small>' : '';
 // Online applications have their own table above this one. Whole calendar years only. A finished year with any month missing shows n/a, never a part total.
 function annualTable() {
   const rows = Object.keys(METRICS).filter(k => !ROUTES.includes(k) && k !== 'applications').map(k => [k, M.annual(k)]).filter(([, l]) => l.some(y => y.value != null));
@@ -320,7 +358,7 @@ function annualTable() {
   const head = k => { const g = METRICS[k].group ?? 'Marketing'; if (g === group) return ''; group = g; return `<tr class="group"><th colspan="${years.length + 1}">${g}</th></tr>`; };
   return `<section><h2>Year by year</h2><p class="sub">The total for each calendar year, or the rate for the year as a whole. YTD is the year so far. n/a means at least one month is missing.</p><div class="scroll"><table>
     <thead><tr><th>Measure</th>${years.map(y => `<th class="n">${y}${beforeFactory(y)}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(([k, l]) => `${head(k)}<tr><th scope="row">${METRICS[k].name}</th>${l.map(y => `<td class="n">${y.value == null ? NA : METRICS[k].f(y.value) + (y.ytd ? '<small>YTD</small>' : '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
+    <tbody>${rows.map(([k, l]) => `${head(k)}<tr><th scope="row">${METRICS[k].name}</th>${l.map(y => `<td class="n">${y.value == null ? NA : METRICS[k].f(y.value) + (y.ytd ? `<small>${ytd(y.to)}</small>` : '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
 }
 function digitalYears() {
   const { years, same } = M.digital();
@@ -329,7 +367,7 @@ function digitalYears() {
   const typeform = years.filter(y => y.typeform), full = typeform.filter(y => !y.ytd && y.typeform === 12), mixed = typeform.find(y => y.typeform < y.months);
   const under = y => y.ytd ? '<small>YTD</small>' : beforeFactory(y.year), said = [];
   if (full.length > 1) { const [x, y] = full.slice(-2), c = (y.value / x.value - 1) * 100; said.push(`${y.year} was ${moved('applications', c).toLowerCase()} on ${x.year}.`); }
-  if (same) { const y = same.to.slice(0, 4), m = label({ view: 'month', key: same.to }).split(' ')[0]; said.push(`${m === 'January' ? m : `January to ${m}`} ${y} had ${num(same.value)}, ${moved('applications', same.change).toLowerCase()} on ${num(same.last)} in the same months of ${y - 1}.`); }
+  if (same) { const y = same.to.slice(0, 4); said.push(`${upTo(same.to)} ${y} had ${num(same.value)}, ${moved('applications', same.change).toLowerCase()} on ${num(same.last)} in the same months of ${y - 1}.`); }
   return `<section><h2>Digital applications</h2><p class="sub">Applications made online in each calendar year.</p><div class="scroll"><table>
     <thead><tr><th>Calendar year</th>${years.map(y => `<th class="n">${y.year}${under(y)}</th>`).join('')}</tr></thead>
     <tbody><tr class="sum"><th scope="row">Digital</th>${years.map(y => `<td class="n">${num(y.value)}</td>`).join('')}</tr></tbody></table></div>
@@ -368,6 +406,7 @@ function since() {
     ].map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
 }
 
+const hash = x => `${x.view}/${x.key.slice(0, x.view === 'year' ? 4 : 7)}`;
 let overview = false;
 function render() {
   document.querySelector('.pick').hidden = overview;
@@ -381,24 +420,24 @@ function render() {
   }
   const list = M.periods(p.view), i = list.findIndex(x => x.key === p.key);
   document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === p.view));
-  $('#period').innerHTML = [...list].reverse().map(x => `<option value="${x.key}" ${x.key === p.key ? 'selected' : ''}>${label(x)}${M.get(x, 'applications').status === 'progress' ? ' (so far)' : ''}</option>`).join('');
+  $('#period').innerHTML = [...list].reverse().map(x => `<option value="${x.key}" ${x.key === p.key ? 'selected' : ''}>${label(x)}${running(x) ? ' (so far)' : ''}</option>`).join('');
   $('#prev').disabled = i <= 0; $('#next').disabled = i >= list.length - 1;
   document.title = `${label(p)} · Jersey Mutual marketing report`;
-  history.replaceState(null, '', `#${p.view}/${p.key.slice(0, 7)}`);
+  history.replaceState(null, '', `#${hash(p)}`);
   // Before 2021 only Jersey Mutual's own figures exist.
   const marketing = !MARKETING.some(k => M.get(p, k).value != null) ? '' : `<dl class="kpis">${KPIS.map(kpi).join('')}</dl>
-    <div class="two">${trend('applications', 'Online applications', 'Completed application forms.')}${p.view === 'quarter' ? sameQuarter() : trend('conversion', 'Applications per 100 sessions', 'How often a visit ends in an application.')}
+    <div class="two">${trend('applications', 'Online applications', 'Completed application forms.')}${isYear() ? everyYear('applications', 'Online applications each year', 'Total for each calendar year.') : p.view === 'quarter' ? sameQuarter() : trend('conversion', 'Applications per 100 sessions', 'How often a visit ends in an application.')}
     ${trend('sessions', 'Website sessions', 'Visits recorded by Google Analytics.')}${trend('ad_spend', 'Google Ads spend', 'What Google charged, before any mark-up or tax.')}</div>
-    ${table(MARKETING, 'The figures', 'Change is shown only between finished periods with complete data.')}<div class="two">${channels()}${spend()}</div>`;
-  $('#app').innerHTML = `<h1>${label(p)}</h1><p class="lede">${esc(lede())}</p>${marketing}${routes()}${sales()}${placements()}${p.view === 'quarter' ? financialYear() : ''}${notes()}`;
+    ${table(MARKETING, 'The figures', isYear() ? `Change compares ${running(p) ? 'finished months with the same months of last year' : 'whole years with complete data'}.` : 'Change is shown only between finished periods with complete data.')}<div class="two">${channels()}${spend()}</div>`;
+  $('#app').innerHTML = `<h1>${label(p)}${isYear() && running(p) ? ' to date' : ''}</h1><p class="lede">${esc(lede())}</p>${marketing}${routes()}${sales()}${placements()}${p.view === 'month' ? '' : financialYear()}${notes()}`;
 }
 
 function csv() {
   const rows = [['Period', ...Object.values(METRICS).map(m => m.name)]];
-  for (const x of M.periods(p.view)) rows.push([label(x) + (M.get(x, 'applications').status === 'progress' ? ' (so far)' : ''), ...Object.keys(METRICS).map(k => { const v = M.get(x, k).value; return v == null ? '' : +v.toFixed(2); })]);
+  for (const x of M.periods(p.view)) rows.push([label(x) + (running(x) ? ' (so far)' : ''), ...Object.keys(METRICS).map(k => { const v = M.get(x, k).value; return v == null ? '' : +v.toFixed(2); })]);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.join(',')).join('\r\n')], { type: 'text/csv' }));
-  a.download = `jersey-mutual-${p.view === 'quarter' ? 'quarterly' : 'monthly'}.csv`; a.click();
+  a.download = `jersey-mutual-${p.view === 'month' ? 'monthly' : `${p.view}ly`}.csv`; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
@@ -417,8 +456,8 @@ document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
   if (overview) { overview = false; if (b.dataset.view === p.view) return render(); }
   if (b.dataset.view === p.view) return;
   // Stay near the period being read; fall back to the latest finished one.
-  const list = M.periods(b.dataset.view), key = b.dataset.view === 'quarter' ? addMonths(p.key, -((+p.key.slice(5, 7) - 1) % 3)) : addMonths(p.key, 2);
-  p = list.find(x => x.key === key) ?? M.latest(b.dataset.view); render();
+  const view = b.dataset.view, inside = M.periods(view).filter(x => months(p).includes(x.key)), done = inside.filter(x => !running(x));
+  p = M.periods(view).find(x => x.key === startOf(view, p.key) && view !== 'month' && months(x).length > months(p).length) ?? done.at(-1) ?? inside.at(-1) ?? M.latest(view); render();
 });
 $('#since').onclick = () => { overview = true; render(); scrollTo(0, 0); };
 $('#period').onchange = e => { p = { view: p.view, key: e.target.value }; render(); };
@@ -428,8 +467,8 @@ $('#print').onclick = () => print(); $('#csv').onclick = csv;
 
 function fromHash() {
   overview = /^#since/.test(location.hash);
-  const [, view, ym] = /^#(month|quarter)\/(\d{4}-\d{2})$/.exec(location.hash) ?? [];
-  return M.periods(view ?? 'month').find(x => x.key === `${ym}-01`) ?? M.latest(view ?? 'month');
+  const [, view, ym] = /^#(month|quarter|year)\/(\d{4}(?:-\d{2})?)$/.exec(location.hash) ?? [];
+  return M.periods(view ?? 'month').find(x => x.key === `${ym}-01-01`.slice(0, 10)) ?? M.latest(view ?? 'month');
 }
 addEventListener('hashchange', () => { if (M) { p = fromHash(); if (p) render(); } });
 

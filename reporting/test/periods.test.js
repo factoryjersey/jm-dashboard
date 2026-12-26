@@ -148,3 +148,21 @@ test('a calendar year has a figure only when no month is missing, and the curren
   assert.deepEqual(x.annual('quotes_issued').map(y => y.ytd), [false, false, false, false, false, false, true]);
   assert.equal(by('strike_rate')[2025], 40);
 });
+
+test('a year needs all 12 months, and the running one is to date against the same months', () => {
+  const Y = y => ({ view: 'year', key: `${y}-01-01` });
+  const d = { ...base, metrics: [...run('2024-01', 24, 'applications', i => i < 12 ? 10 : 20), ...run('2026-01', 3, 'applications', () => 5), ...run('2025-01', 11, 'sessions', () => 100), m('2026-01', 'sessions', 7), m('2026-03', 'sessions', 7)] };
+  const x = model(d, '2026-03-20');
+  assert.deepEqual([x.get(Y(2025), 'applications').value, x.change(Y(2025), Y(2024), 'applications')], [240, 100]);
+  assert.deepEqual([x.get(Y(2025), 'sessions').value, x.get(Y(2025), 'sessions').note], [null, 'Missing Dec']);
+  assert.deepEqual([x.get(Y(2026), 'applications').value, x.get(Y(2026), 'applications').status, x.change(Y(2026), Y(2025), 'applications')], [15, 'progress', -75]);
+  assert.deepEqual([x.get(Y(2026), 'sessions').value, x.get(Y(2026), 'sessions').note], [null, 'Missing Feb']);
+  assert.equal(label(Y(2025)), '2025');
+});
+
+test('a year uses the longest source breakdown and leaves out any that overlap it', () => {
+  const s = (a, b, quotes) => ({ first_month: `${a}-01`, last_month: `${b}-01`, source: 'Website', quotes });
+  const x = model({ ...base, quoteSources: [s('2024-01', '2024-01', 1), s('2024-03', '2024-11', 50), s('2024-04', '2024-04', 9), s('2024-12', '2024-12', 2)] }, '2026-03-20');
+  assert.equal(x.quoteSources({ view: 'year', key: '2024-01-01' }).quotes, 53);
+  assert.equal(x.quoteSources(M('2024-04')).quotes, 9);
+});

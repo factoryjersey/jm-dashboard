@@ -56,6 +56,9 @@ The "Since 2021" view sets the first 12 complete months in a row against the lat
 the previous website's form are `annual` rows with section `old_form`. They are only mentioned in the
 notes, because no full monthly record has been found.
 
+"Yearly" gives each calendar year its own page. A finished year is totalled only when all 12 months are held. The
+running year is to date, and compares its finished months with the same months of last year.
+
 On the "Since 2021" view, "Year by year" shows a calendar year only when no month is missing. The current year shows
 its figure so far, marked YTD, and any other gap shows n/a. "Digital applications" uses Typeform for every month it
 covers and the monthly reports' digital enquiries before that. The split by route is kept only for the years it was tracked.

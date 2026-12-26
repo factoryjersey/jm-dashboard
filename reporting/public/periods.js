@@ -1,4 +1,4 @@
-// Period arithmetic for the report. A period is { view: 'month' | 'quarter', key: 'YYYY-MM-01' }
+// Period arithmetic for the report. A period is { view: 'month' | 'quarter' | 'year', key: 'YYYY-MM-01' }
 // where key is its first month. Shared by the page and the tests.
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -7,15 +7,17 @@ export const addMonths = (key, n) => {
   const i = +key.slice(0, 4) * 12 + +key.slice(5, 7) - 1 + n;
   return `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}-01`;
 };
-export const span = view => view === 'quarter' ? 3 : 1;
-export const quarterStart = key => addMonths(key, -((+key.slice(5, 7) - 1) % 3));
+export const span = view => ({ month: 1, quarter: 3, year: 12 })[view];
+export const startOf = (view, key) => addMonths(key, -((+key.slice(5, 7) - 1) % span(view)));
 export const quarterOf = key => Math.ceil(+key.slice(5, 7) / 3);
 export const months = p => Array.from({ length: span(p.view) }, (_, i) => addMonths(p.key, i));
 export const shift = (p, n) => ({ view: p.view, key: addMonths(p.key, n * span(p.view)) });
 export const lastYear = p => ({ view: p.view, key: addMonths(p.key, -12) });
 export const shortMonth = key => SHORT[+key.slice(5, 7) - 1];
+export const listed = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
 export const label = (p, long = true) => {
   const y = p.key.slice(0, 4);
+  if (p.view === 'year') return y;
   if (p.view === 'quarter') return `Q${quarterOf(p.key)} ${y}`;
   return long ? `${LONG[+p.key.slice(5, 7) - 1]} ${y}` : `${shortMonth(p.key)} ${y}`;
 };
@@ -74,6 +76,7 @@ export function model(data, now) {
   // status: 'ok' | 'progress' (period still running, value is to date) | 'partial' (some
   // months of a finished quarter, named in note) | 'missing'
   function get(p, metric) {
+    if (p.view === 'year') return year(p, metric);
     const r = RATIOS[metric];
     if (r) {
       const a = get(p, r.top), b = get(p, r.bottom);
@@ -99,8 +102,41 @@ export function model(data, now) {
     return { value: null, status: 'missing', note: note ?? (have.length ? `${have.length} of ${ms.length} months recorded` : null) };
   }
 
-  // Change between two finished periods: a percentage, or the difference for rates and net figures.
+  // One month inside a year view. Digital applications are one measure: Typeform from when it started, and
+  // before that the digital enquiries in Factory's monthly reports.
+  function inYear(key, metric) {
+    const c = metric === 'applications' && cell.get(`${key}|applications`)?.value == null ? cell.get(`${key}|route_digital`) : null;
+    return c?.value != null ? { value: c.value, status: 'ok', source: c.source } : get({ view: 'month', key }, metric);
+  }
+  const has = (key, metric) => ['ok', 'progress'].includes(inYear(key, metric).status);
+
+  // A calendar year. A finished one needs all 12 months. The running one is to date ('progress'), up to `to`, the
+  // last month held, and needs every month before that.
+  function year(p, metric) {
+    const running = p.key.slice(0, 4) === thisMonth.slice(0, 4), ms = months(p).filter(m => m <= thisMonth), have = ms.filter(m => has(m, metric)), to = have.at(-1);
+    if (!have.length) return { value: null, status: 'missing' };
+    const source = [...new Set(have.map(m => inYear(m, metric).source).filter(Boolean))].join(', ');
+    if (READINGS.includes(metric)) return { value: together([to], metric), status: 'ok', source, note: `At the start of ${label({ view: 'month', key: to }).split(' ')[0]}`, to };
+    if (have.length === ms.length || running && have.length === ms.indexOf(to) + 1) return { value: together(have, metric), status: running ? 'progress' : 'ok', source, to };
+    const gone = ms.filter(m => m < thisMonth && !have.includes(m));
+    return { value: null, status: 'missing', note: gone.length > 6 ? `${have.length} of ${ms.filter(m => m < thisMonth).length} months recorded` : `Missing ${listed(gone.map(shortMonth))}` };
+  }
+
+  // The running year's finished months against the same months a year earlier. Null if either side has a gap.
+  function toDate(p, metric) {
+    const g = get(p, metric);
+    if (p.view !== 'year' || g.status !== 'progress') return null;
+    const now = months(p).filter(m => m <= g.to && m < thisMonth), before = now.map(m => addMonths(m, -12));
+    if (!now.length || !before.every(m => has(m, metric))) return null;
+    const value = together(now, metric), last = together(before, metric);
+    return { to: now.at(-1), value, last, change: gap(value, last, metric) };
+  }
+
+  // Change between two finished periods: a percentage, or the difference for rates and net figures. The running
+  // year compares its finished months with the same months of the year before.
   function change(p, base, metric) {
+    if (p.view === 'year' && READINGS.includes(metric)) return null;
+    if (p.view === 'year' && base.key === addMonths(p.key, -12)) { const t = toDate(p, metric); if (t) return t.change; }
     const a = get(p, metric), b = get(base, metric);
     return a.status === 'ok' && b.status === 'ok' ? gap(a.value, b.value, metric) : null;
   }
@@ -109,7 +145,7 @@ export function model(data, now) {
   // Several months taken together: a total for counts, a rate for ratios and weighted rates, the
   // latest reading for readings. `list` holds only months with a complete figure.
   function together(list, metric) {
-    const v = (key, k) => get({ view: 'month', key }, k).value, sum = k => list.reduce((n, key) => n + v(key, k), 0);
+    const v = (key, k) => inYear(key, k).value, sum = k => list.reduce((n, key) => n + v(key, k), 0);
     const r = RATIOS[metric], by = WEIGHTED[metric];
     if (READINGS.includes(metric)) return v(list.at(-1), metric);
     if (r) return sum(r.top) / sum(r.bottom) * r.scale;
@@ -123,11 +159,11 @@ export function model(data, now) {
   };
 
   // Against the average of every complete period since Factory began, up to the one before this.
-  // It needs a year of them, so a short run is never called an average.
+  // It needs a year of them, or two whole years, so a short run is never called an average.
   function sinceStart(p, metric) {
     const a = get(p, metric), n = span(p.view), past = [];
     for (let key = START; key < p.key; key = addMonths(key, n)) { const x = { view: p.view, key }; if (get(x, metric).status === 'ok') past.push(x); }
-    if (a.status !== 'ok' || past.length < 12 / n) return null;
+    if (a.status !== 'ok' || past.length < Math.max(2, 12 / n) || p.view === 'year' && READINGS.includes(metric)) return null;
     const mean = past.reduce((t, x) => t + get(x, metric).value, 0) / past.length;
     const average = isRate(metric) && !READINGS.includes(metric) ? together(past.flatMap(months), metric) : mean;
     return { change: gap(a.value, average, metric), average, periods: past.length, from: past[0] };
@@ -160,34 +196,24 @@ export function model(data, now) {
     return out;
   }
 
-  // Each calendar year's total or rate, from the year before Factory. Null unless all 12 months are held.
-  // The year still running gives its figure so far (ytd), if no month up to now is missing.
-  function annual(metric) {
-    const out = [], months12 = y => Array.from({ length: 12 }, (_, i) => addMonths(`${y}-01-01`, i));
-    for (let y = +BEFORE.slice(0, 4); y <= +thisMonth.slice(0, 4); y++) {
-      const ytd = y === +thisMonth.slice(0, 4), list = months12(y).filter(m => m <= thisMonth);
-      const whole = !READINGS.includes(metric) && list.every(key => ['ok', 'progress'].includes(get({ view: 'month', key }, metric).status));
-      out.push({ year: y, value: whole ? together(list, metric) : null, ytd });
-    }
-    return out;
-  }
-  // Digital applications by calendar year. Typeform counts each month from when it started; before that it is
-  // the digital enquiries in Factory's monthly reports. `same` compares this year's finished months with last year's.
+  const years = () => Array.from({ length: +thisMonth.slice(0, 4) - +BEFORE.slice(0, 4) + 1 }, (_, i) => ({ view: 'year', key: `${+BEFORE.slice(0, 4) + i}-01-01` }));
+  // Each calendar year's figure, from the year before Factory. Readings have no yearly total.
+  const annual = metric => years().map(p => {
+    const g = READINGS.includes(metric) ? { value: null } : get(p, metric);
+    return { year: +p.key.slice(0, 4), value: g.value, ytd: p.key.slice(0, 4) === thisMonth.slice(0, 4), to: g.to };
+  });
+  // Digital applications by calendar year, with how many of its months Typeform counted, and the year so far
+  // against the same months of last year.
   function digital() {
-    const month = m => { const a = cell.get(`${m}|applications`)?.value, r = cell.get(`${m}|route_digital`)?.value; return a != null ? { value: a, typeform: true } : { value: r, typeform: false }; };
-    const range = (y, n) => Array.from({ length: n }, (_, i) => month(addMonths(`${y}-01-01`, i))), add = l => l.reduce((n, m) => n + m.value, 0);
-    const now = +thisMonth.slice(0, 4), done = +thisMonth.slice(5, 7) - 1, years = [];
-    for (let y = +BEFORE.slice(0, 4); y <= now; y++) {
-      const l = range(y, y === now ? done + 1 : 12);
-      if (l.every(m => m.value != null)) years.push({ year: y, value: add(l), typeform: l.filter(m => m.typeform).length, months: l.length, ytd: y === now });
-    }
-    const a = range(now, done), b = range(now - 1, done), ok = done && [...a, ...b].every(m => m.typeform);
-    return { years, same: ok ? { to: addMonths(thisMonth, -1), value: add(a), last: add(b), change: gap(add(a), add(b), 'applications') } : null };
+    const list = years().map(p => ({ p, g: get(p, 'applications') })).filter(x => x.g.value != null).map(({ p, g }) => {
+      const ms = months(p).filter(m => m <= g.to);
+      return { year: +p.key.slice(0, 4), value: g.value, typeform: ms.filter(m => cell.get(`${m}|applications`)?.value != null).length, months: ms.length, ytd: g.status === 'progress' };
+    });
+    return { years: list, same: toDate(years().at(-1), 'applications') };
   }
 
   function periods(view) {
-    const start = m => view === 'quarter' ? quarterStart(m) : m;
-    const keys = data.metrics.filter(m => ANCHORS.includes(m.metric) && m.value != null).map(m => start(m.month));
+    const keys = data.metrics.filter(m => ANCHORS.includes(m.metric) && m.value != null).map(m => startOf(view, m.month));
     if (view === 'quarter') for (const p of data.published) keys.push(`${p.year}-${String(p.quarter * 3 - 2).padStart(2, '0')}-01`);
     return [...new Set(keys)].filter(k => k <= thisMonth).sort().map(key => ({ view, key }))
       .filter(p => ANCHORS.some(k => get(p, k).value != null));
@@ -201,7 +227,7 @@ export function model(data, now) {
   }
   const latestSales = view => {
     const m = data.metrics.filter(m => m.metric === 'quotes_issued' && m.value != null).at(-1)?.month;
-    return m ? { view, key: view === 'quarter' ? quarterStart(m) : m } : null;
+    return m ? { view, key: startOf(view, m) } : null;
   };
   // Notes attached to the monthly figures behind a period.
   const notesFor = (p, metrics) => [...new Set(months(p).flatMap(m => metrics.map(k => cell.get(`${m}|${k}`)?.note)).filter(Boolean))];
@@ -209,7 +235,11 @@ export function model(data, now) {
   // that, one longer breakdown that spans it.
   function quoteSources(p) {
     const all = data.quoteSources ?? [], ms = months(p);
-    const inside = all.filter(s => s.first_month >= ms[0] && s.last_month <= ms.at(-1));
+    // Breakdowns can overlap, so the longest is used and any other touching the same months is left out.
+    const size = s => months({ view: 'year', key: s.first_month }).filter(m => m <= s.last_month).length, used = [];
+    for (const s of all.filter(s => s.first_month >= ms[0] && s.last_month <= ms.at(-1)).sort((a, b) => size(b) - size(a)))
+      if (!used.some(u => u.first_month <= s.last_month && u.last_month >= s.first_month)) used.push({ first_month: s.first_month, last_month: s.last_month });
+    const inside = all.filter(s => used.some(u => u.first_month === s.first_month && u.last_month === s.last_month));
     const wide = all.filter(s => s.first_month <= ms[0] && s.last_month >= ms.at(-1));
     const rows = inside.length ? inside : wide.filter(s => s.first_month === wide[0].first_month && s.last_month === wide[0].last_month);
     if (!rows.length) return null;
@@ -235,5 +265,5 @@ export function model(data, now) {
     }
     return out;
   }
-  return { get, change, annual, digital, routesByYear, sinceStart, growth, yearly, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
+  return { get, change, toDate, inYear, annual, digital, routesByYear, sinceStart, growth, yearly, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
 }
