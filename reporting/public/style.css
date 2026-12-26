@@ -71,7 +71,9 @@ tr.sum > * { border-bottom: 2px solid var(--ink); }
 .lede a { color: inherit; }
 tr.group th { font-weight: 600; font-size: 14px; color: var(--ink-2); padding-top: 22px; }
 td b.good { color: var(--good); } td b.bad { color: var(--bad); }
-td small { display: block; font-size: 13px; color: var(--ink-2); }
+th.turn, td.turn { border-left: 2px solid var(--ink-2); }
+:is(th, td):has(+ .turn) { padding-right: 14px; }
+td small, thead th small { display: block; font-size: 13px; color: var(--ink-2); }
 .notes { border-top: 1px solid var(--line); padding: 24px 0 64px; color: var(--ink-2); font-size: 14px; }
 .notes h2 { color: var(--ink); font-size: 16px; }
 .notes ul { margin: 8px 0 0; padding-left: 18px; max-width: 85ch; }

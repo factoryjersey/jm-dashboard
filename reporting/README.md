@@ -55,3 +55,6 @@ the average of every complete period from then up to the one before it, once the
 The "Since 2021" view sets the first 12 complete months in a row against the latest 12, with 2020 as the year before where all 12 months are held. Counts from
 the previous website's form are `annual` rows with section `old_form`. They are only mentioned in the
 notes, because no full monthly record has been found.
+
+"How enquiries arrived" uses the `route_*` metrics up to January 2024, then `quote_sources` matched to
+the same routes by `ROUTE_SOURCES`. Monthly breakdowns win over longer ones that cover the same months.

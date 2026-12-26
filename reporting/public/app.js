@@ -310,14 +310,25 @@ function yearChart(k) {
   if (pts.every(q => q.a.value == null)) return '';
   return `<section><h2>${METRICS[k].name}</h2><p class="sub">${rated ? 'For each year as a whole.' : 'Average month in each year.'}</p>${bars(`year-${k}`, pts, METRICS[k].f)}${pts.some(q => q.a.status === 'partial') ? '<p class="after">Dashed bars cover only part of the year.</p>' : ''}</section>`;
 }
-// How enquiries reached Jersey Mutual, for each year the monthly reports cover in full.
+// How enquiries reached Jersey Mutual each year. Shares let a part year sit beside a whole one.
+const ROUTE_NAMES = { referral: 'Referral', digital: 'Digital', offline: 'Offline', other: 'Other', replacement: 'Replacement policy (CoT)' };
+function monthRuns(list) {
+  const runs = [], name = key => label({ view: 'month', key }, false).slice(0, 3);
+  for (const m of list) { const r = runs.at(-1); if (r && addMonths(r[1], 1) === m) r[1] = m; else runs.push([m, m]); }
+  return runs.map(([a, b]) => a === b ? name(a) : `${name(a)}–${name(b)}`).join(', ');
+}
 function routeYears() {
-  const rows = ROUTES.filter(k => k !== 'route_total').map(k => [k, M.yearly(k).filter(y => y.months === 12)]);
-  const years = rows[0][1].map(y => y.year), total = y => Math.round(y.value * 12);
-  if (years.length < 2 || rows.some(([, ys]) => ys.length !== years.length)) return '';
-  return `<section><h2>How enquiries arrived</h2><p class="sub">Enquiries that led to a quote, as Jersey Mutual logged them. Digital includes the previous website and social media. The log ends in January 2024.</p><div class="scroll"><table>
-    <thead><tr><th>Route</th>${years.map(y => `<th class="n">${y}${y < +START.slice(0, 4) ? ', before Factory' : ''}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(([k, ys]) => `<tr><th scope="row">${METRICS[k].name}</th>${ys.map(y => `<td class="n">${num(total(y))}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
+  const years = M.routesByYear();
+  if (years.length < 2) return '';
+  const keys = Object.keys(ROUTE_NAMES).filter(k => years.some(y => y.counts[k]));
+  const col = y => `n${y === years.find(x => x.logged) ? ' turn' : ''}`;
+  const covers = y => y.year < +START.slice(0, 4) ? 'before Factory' : y.months.length === 12 ? 'whole year' : monthRuns(y.months);
+  return `<section><h2>How enquiries arrived</h2><p class="sub">Enquiries that led to a quote, and each route's share of the year. Compare shares, not counts, where only some months are held.</p><div class="scroll"><table>
+    <thead><tr><th>Route</th>${years.map(y => `<th class="${col(y)}">${y.year}<small>${covers(y)}</small></th>`).join('')}</tr></thead>
+    <tbody>${keys.map(k => `<tr><th scope="row">${ROUTE_NAMES[k]}</th>${years.map(y => `<td class="${col(y)}">${k === 'replacement' && !y.counts[k] ? '–' : `${num(y.counts[k])}<small>${share(y.counts[k], y.total)}</small>`}</td>`).join('')}</tr>`).join('')}</tbody>
+    <tfoot><tr><th>Total</th>${years.map(y => `<td class="${col(y)}">${num(y.total)}</td>`).join('')}</tr></tfoot></table></div>
+    <p class="after">The line marks a change of source. Up to January 2024 the split is from Factory's monthly reports. After that it is from Jersey Mutual's own quote sources, because the reports then counted online applications only. Its new system also counts quotes differently.</p>
+    <p class="after">Referral is recommendations, existing members and former members. Digital is the website, Google, Facebook and online ads. Offline is television, radio and print. Replacement policy (CoT) is a source Jersey Mutual added with its new system. For July and August 2026 Google was combined with other sources, so those are under Other.</p></section>`;
 }
 function since() {
   const span12 = g => `${monthLabel(g.from)} to ${monthLabel(g.to)}`, rows = Object.keys(METRICS).filter(k => !ROUTES.includes(k)).map(k => [k, M.growth(k)]).filter(([, g]) => g?.change != null);

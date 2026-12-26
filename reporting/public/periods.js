@@ -45,6 +45,15 @@ export const SALES = ['premium_invited', 'renewals_invited', 'renewals_secured',
   'enquiries', 'quoted_sum_insured', 'quoted_premium', 'quotes_buildings', 'index_linking', ...NET, ...READINGS];
 // How enquiries came in, as split in Factory's monthly campaign reports up to January 2024.
 export const ROUTES = ['route_total', 'route_referral', 'route_digital', 'route_offline', 'route_other'];
+// The monthly reports' four routes, matched to the names Jersey Mutual logs quotes under. The matches for
+// referral, digital and offline reproduce the reports' own totals. Anything not listed is "other".
+export const ROUTE_SOURCES = {
+  referral: ['Recommendation', 'Existing member', 'Former member'],
+  digital: ['JMIS website', 'Google search', 'Facebook', 'LinkedIn', 'Online ad', 'Places.je', 'Bailiwick Express'],
+  offline: ['Television', 'Radio', 'Yellow Pages', 'JEP', 'Gallery', 'Homelife', 'Estate agent magazine', 'Connect'],
+  other: [],
+  replacement: ['Replacement policy (CoT)'],
+};
 // Factory started working with Jersey Mutual in January 2021.
 export const START = '2021-01-01';
 const BEFORE = addMonths(START, -12); // the year before, as a baseline
@@ -199,5 +208,34 @@ export function model(data, now) {
     return { rows: [...by.values()].sort((a, b) => b.quotes - a.quotes || b.taken - a.taken), months: list, spans: !inside.length, quotes: sum('quotes'),
       taken: rows.every(r => r.taken_up != null) ? sum('taken') : null, issued: issued.every(v => v != null) ? issued.reduce((a, b) => a + b, 0) : null };
   }
-  return { get, change, sinceStart, growth, yearly, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
+  // Enquiries by route for each year, starting with the year before Factory. The monthly reports are used
+  // while they gave a split, then Jersey Mutual's quote sources. A breakdown that covers a month already
+  // counted is left out, so nothing is counted twice.
+  function routesByYear() {
+    const routeOf = s => Object.keys(ROUTE_SOURCES).find(r => ROUTE_SOURCES[r].includes(s)) ?? 'other';
+    const blocks = new Map(), out = [];
+    for (const s of data.quoteSources ?? []) {
+      const k = `${s.first_month}|${s.last_month}`;
+      if (!blocks.has(k)) blocks.set(k, { months: [], rows: [] });
+      const b = blocks.get(k); b.rows.push(s);
+      if (!b.months.length) for (let m = s.first_month; m <= s.last_month; m = addMonths(m, 1)) b.months.push(m);
+    }
+    const byLength = [...blocks.values()].sort((a, b) => a.months.length - b.months.length);
+    for (let year = +BEFORE.slice(0, 4); year <= +thisMonth.slice(0, 4); year++) {
+      const counts = Object.fromEntries(Object.keys(ROUTE_SOURCES).map(r => [r, 0])), seen = new Set();
+      let logged = false;
+      for (let m = `${year}-01-01`; m <= `${year}-12-01`; m = addMonths(m, 1)) {
+        const split = ['referral', 'digital', 'offline', 'other'].map(r => [r, cell.get(`${m}|route_${r}`)?.value]);
+        if (split.some(([, v]) => v == null)) continue;
+        split.forEach(([r, v]) => { counts[r] += v; }); seen.add(m);
+      }
+      for (const b of byLength) {
+        if (b.months.some(m => seen.has(m) || +m.slice(0, 4) !== year)) continue;
+        b.rows.forEach(s => { counts[routeOf(s.source)] += s.quotes; }); b.months.forEach(m => seen.add(m)); logged = true;
+      }
+      if (seen.size) out.push({ year, months: [...seen].sort(), counts, total: Object.values(counts).reduce((a, b) => a + b, 0), logged });
+    }
+    return out;
+  }
+  return { get, change, routesByYear, sinceStart, growth, yearly, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
 }

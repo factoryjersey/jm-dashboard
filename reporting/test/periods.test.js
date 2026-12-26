@@ -128,6 +128,17 @@ test('quote sources add up the months of a quarter, or fall back to a longer bre
   assert.equal(x.quoteSources(Q('2022-04')), null);
 });
 
+test('enquiry routes use the reports first, then quote sources, and count no month twice', () => {
+  const s = (a, b, source, quotes) => ({ first_month: a + '-01', last_month: b + '-01', source, quotes });
+  const split = (month, ...v) => ['referral', 'digital', 'offline', 'other'].map((r, i) => m(month, `route_${r}`, v[i]));
+  const d = { ...base, metrics: [...split('2023-12', 1, 2, 3, 4), ...split('2024-01', 5, 6, 7, 8)], quoteSources: [s('2024-01', '2024-01', 'Radio', 90), s('2024-03', '2024-06', 'Radio', 90),
+    s('2024-04', '2024-04', 'JMIS website', 10), s('2024-04', '2024-04', 'Former member', 2), s('2024-04', '2024-04', 'Replacement policy (CoT)', 3), s('2024-04', '2024-04', 'Something new', 1), s('2025-07', '2025-08', 'Television', 4)] };
+  const [a, b, c, ...rest] = model(d, '2026-12-26').routesByYear();
+  assert.deepEqual([a.year, a.counts.referral, a.total, a.logged], [2023, 1, 10, false]);
+  assert.deepEqual([b.months, b.counts, b.total], [['2024-01-01', '2024-04-01'], { referral: 7, digital: 16, offline: 7, other: 9, replacement: 3 }, 42]);
+  assert.deepEqual([c.year, c.months.length, c.counts.offline, rest.length], [2025, 2, 4, 0]);
+});
+
 test('periods before online applications are offered when quotes are held', () => {
   const d = { ...base, metrics: [m('2018-01', 'quotes_issued', 5), m('2024-01', 'applications', 3), m('2024-02', 'ad_clicks', 3)] };
   assert.deepEqual(model(d, '2026-12-26').periods('month').map(p => p.key), ['2018-01-01', '2024-01-01']);
