@@ -96,15 +96,15 @@ var live=g.status==='live';document.getElementById('dot').style.background=live?
 var gt=g.totals||{},bm=g.byMonth||{},srcs=g.sources||[];
 var sess=gt.sessions||0,pvs=gt.pageViews||0;
 // Read annual metrics from current stats (month 9 has them), fallback to statsAll
-var m9=st.byMonth?.['9']||{};
+var stm=st.byMonth||{};var m9=stm['9']||{};
 var apps=m9.apps_annual||sr(sa,y,'apps_annual')||sr(rows,y,'applications')||0;
 var enq=m9.total_enquiries_annual||sr(sa,y,'total_enquiries_annual')||0;
 var msp=m9.media_spend_annual||sr(sa,y,'media_spend_annual')||0;
 var adt=ad.totals||{};var ac=adt.cost||0;var ack=adt.clicks||0;var aimp=adt.impressions||0;
 var cmp=await fetch('/api/ga4?year='+cy+'&quarter='+cq).then(function(r){return r.json()}).catch(function(){return{}});
-var cs=cmp.totals?.sessions||0;
+var ct=cmp.totals||{};var cs=ct.sessions||0;
 // Compare year - also try from current stats
-var c9=st.byMonth?.['9']||{};
+var c9=stm['9']||{};
 var cap=c9.apps_annual||sr(sa,cy,'apps_annual')||0;
 var cen=c9.total_enquiries_annual||sr(sa,cy,'total_enquiries_annual')||0;
 var cms=c9.media_spend_annual||sr(sa,cy,'media_spend_annual')||0;
@@ -158,7 +158,7 @@ h+='</table></div>'+
 '<tr style="font-weight:700"><td>Total</td><td class="n">£165k</td><td class="n">£128,812</td><td class="n" style="color:#166534">−21.9%</td></tr>'+
 '</table></div></div></div>';
 document.getElementById('app').innerHTML=h;
-mc('c1','line',ns,[{label:'Sessions '+y,data:ms.map(function(m){return bm[m]?.sessions||0}),borderColor:'rgba(94,184,183,1)',backgroundColor:'rgba(94,184,183,.08)',fill:true,tension:.3,pointRadius:3}],{plugins:{legend:{display:false}}});
+mc('c1','line',ns,[{label:'Sessions '+y,data:ms.map(function(m){var b=bm[m]||{};return b.sessions||0}),borderColor:'rgba(94,184,183,1)',backgroundColor:'rgba(94,184,183,.08)',fill:true,tension:.3,pointRadius:3}],{plugins:{legend:{display:false}}});
 var ah=YS.filter(function(y){return y<2027}).map(function(y){return sr(sa,y,'apps_annual')});
 mc('c2','bar',YS.filter(function(y){return y<2027}).map(String),[{label:'Applications',data:ah,backgroundColor:ah.map(function(v){return v>=900?'rgba(249,178,51,.85)':'rgba(94,184,183,.75)'}),borderRadius:4}],{plugins:{legend:{display:false}}});
 var ts=srcs.filter(function(s){return s.sessions>10}).sort(function(a,b){return b.sessions-a.sessions});
