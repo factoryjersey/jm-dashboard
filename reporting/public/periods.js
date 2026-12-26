@@ -102,11 +102,12 @@ export function model(data, now) {
     return { value: null, status: 'missing', note: note ?? (have.length ? `${have.length} of ${ms.length} months recorded` : null) };
   }
 
-  // One month inside a year view. Digital applications are one measure: Typeform from when it started, and
-  // before that the digital enquiries in Factory's monthly reports.
+  // One month inside a year view. Digital is one measure, of enquiries received: Typeform from when it started, and
+  // before that the figure in Factory's monthly report. `min` marks a month whose report counted only the enquiries
+  // that led to a quote, so the true figure is that or higher.
   function inYear(key, metric) {
-    const c = metric === 'applications' && cell.get(`${key}|applications`)?.value == null ? cell.get(`${key}|route_digital`) : null;
-    return c?.value != null ? { value: c.value, status: 'ok', source: c.source } : get({ view: 'month', key }, metric);
+    const c = metric === 'applications' && cell.get(`${key}|applications`)?.value == null ? cell.get(`${key}|digital_enquiries`) : null;
+    return c?.value != null ? { value: c.value, status: 'ok', source: c.source, min: /^Minimum/.test(c.note ?? '') } : get({ view: 'month', key }, metric);
   }
   const has = (key, metric) => ['ok', 'progress'].includes(inYear(key, metric).status);
 
@@ -117,7 +118,7 @@ export function model(data, now) {
     if (!have.length) return { value: null, status: 'missing' };
     const source = [...new Set(have.map(m => inYear(m, metric).source).filter(Boolean))].join(', ');
     if (READINGS.includes(metric)) return { value: together([to], metric), status: 'ok', source, note: `At the start of ${label({ view: 'month', key: to }).split(' ')[0]}`, to };
-    if (have.length === ms.length || running && have.length === ms.indexOf(to) + 1) return { value: together(have, metric), status: running ? 'progress' : 'ok', source, to };
+    if (have.length === ms.length || running && have.length === ms.indexOf(to) + 1) return { value: together(have, metric), status: running ? 'progress' : 'ok', source, to, min: have.some(m => inYear(m, metric).min) };
     const gone = ms.filter(m => m < thisMonth && !have.includes(m));
     return { value: null, status: 'missing', note: gone.length > 6 ? `${have.length} of ${ms.filter(m => m < thisMonth).length} months recorded` : `Missing ${listed(gone.map(shortMonth))}` };
   }
@@ -138,6 +139,7 @@ export function model(data, now) {
     if (p.view === 'year' && READINGS.includes(metric)) return null;
     if (p.view === 'year' && base.key === addMonths(p.key, -12)) { const t = toDate(p, metric); if (t) return t.change; }
     const a = get(p, metric), b = get(base, metric);
+    if (a.min || b.min) return null; // a minimum cannot be set against another figure
     return a.status === 'ok' && b.status === 'ok' ? gap(a.value, b.value, metric) : null;
   }
   const gap = (a, b, metric) => isDifference(metric) ? a - b : b ? (a / b - 1) * 100 : null;
@@ -164,6 +166,7 @@ export function model(data, now) {
     const a = get(p, metric), n = span(p.view), past = [];
     for (let key = START; key < p.key; key = addMonths(key, n)) { const x = { view: p.view, key }; if (get(x, metric).status === 'ok') past.push(x); }
     if (a.status !== 'ok' || past.length < Math.max(2, 12 / n) || p.view === 'year' && READINGS.includes(metric)) return null;
+    if (a.min || past.some(x => get(x, metric).min)) return null;
     const mean = past.reduce((t, x) => t + get(x, metric).value, 0) / past.length;
     const average = isRate(metric) && !READINGS.includes(metric) ? together(past.flatMap(months), metric) : mean;
     return { change: gap(a.value, average, metric), average, periods: past.length, from: past[0] };
@@ -207,9 +210,11 @@ export function model(data, now) {
   function digital() {
     const list = years().map(p => ({ p, g: get(p, 'applications') })).filter(x => x.g.value != null).map(({ p, g }) => {
       const ms = months(p).filter(m => m <= g.to);
-      return { year: +p.key.slice(0, 4), value: g.value, typeform: ms.filter(m => cell.get(`${m}|applications`)?.value != null).length, months: ms.length, ytd: g.status === 'progress' };
+      return { year: +p.key.slice(0, 4), value: g.value, min: g.min, typeform: ms.filter(m => cell.get(`${m}|applications`)?.value != null).length, months: ms.length, ytd: g.status === 'progress' };
     });
-    return { years: list, same: toDate(years().at(-1), 'applications') };
+    // The months before Typeform whose report counted every enquiry.
+    const counted = data.metrics.filter(m => m.metric === 'digital_enquiries' && m.value != null && !/^Minimum/.test(m.note ?? '')).map(m => m.month).sort();
+    return { years: list, counted, same: toDate(years().at(-1), 'applications') };
   }
 
   function periods(view) {

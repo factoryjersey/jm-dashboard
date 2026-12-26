@@ -135,8 +135,11 @@ test('the route split covers only whole years the reports tracked', () => {
 });
 
 test('digital uses Typeform for every month it covers, and compares the year so far with the same months', () => {
-  const d = { ...base, metrics: [...run('2022-01', 25, 'route_digital', () => 1), ...run('2023-05', 32, 'applications', () => 10), ...run('2026-01', 3, 'applications', () => 5)] };
-  const { years, same } = model(d, '2026-03-20').digital();
+  const d = { ...base, metrics: [...run('2022-01', 25, 'digital_enquiries', () => 1).map(x => x.month < '2022-03' ? { ...x, note: 'Minimum: quotes only' } : x), ...run('2023-05', 32, 'applications', () => 10), ...run('2026-01', 3, 'applications', () => 5)] };
+  const { years, same, counted } = model(d, '2026-03-20').digital();
+  const Y = y => ({ view: 'year', key: `${y}-01-01` });
+  assert.deepEqual([model(d, '2026-03-20').change(Y(2023), Y(2022), 'applications'), model(d, '2026-03-20').change(Y(2025), Y(2024), 'applications')], [null, 0]);
+  assert.deepEqual([years.map(y => y.min), counted[0]], [[true, false, false, false, false], '2022-03-01']);
   assert.deepEqual(years.map(y => [y.year, y.value, y.typeform, y.ytd]), [[2022, 12, 0, false], [2023, 84, 8, false], [2024, 120, 12, false], [2025, 120, 12, false], [2026, 15, 3, true]]);
   assert.deepEqual([same.to, same.value, same.last, same.change], ['2026-02-01', 10, 20, -50]);
 });

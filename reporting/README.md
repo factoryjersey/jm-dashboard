@@ -60,5 +60,6 @@ notes, because no full monthly record has been found.
 running year is to date, and compares its finished months with the same months of last year.
 
 On the "Since 2021" view, "Year by year" shows a calendar year only when no month is missing. The current year shows
-its figure so far, marked YTD, and any other gap shows n/a. "Digital applications" uses Typeform for every month it
-covers and the monthly reports' digital enquiries before that. The split by route is kept only for the years it was tracked.
+its figure so far, marked YTD, and any other gap shows n/a. "Digital enquiries" uses Typeform for every month it
+covers and `digital_enquiries`, the figure in each monthly report, before that. A note starting "Minimum" marks a month
+that counted only enquiries that led to a quote. The split by route is kept only for the years it was tracked.
