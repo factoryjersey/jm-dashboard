@@ -94,15 +94,19 @@ var rows=[];for(var m in st.byMonth||{}){for(var k in st.byMonth[m]){rows.push({
 var live=g.status==='live';document.getElementById('dot').style.background=live?'#22c55e':'#f9b233';
 var gt=g.totals||{},bm=g.byMonth||{},srcs=g.sources||[];
 var sess=gt.sessions||0,pvs=gt.pageViews||0;
-var apps=sr(sa,y,'apps_annual')||sr(rows,y,'applications')||0;
-var enq=sr(sa,y,'total_enquiries_annual')||0;
-var msp=sr(sa,y,'media_spend_annual')||0;
+// Read annual metrics from current stats (month 9 has them), fallback to statsAll
+var m9=st.byMonth?.['9']||{};
+var apps=m9.apps_annual||sr(sa,y,'apps_annual')||sr(rows,y,'applications')||0;
+var enq=m9.total_enquiries_annual||sr(sa,y,'total_enquiries_annual')||0;
+var msp=m9.media_spend_annual||sr(sa,y,'media_spend_annual')||0;
 var adt=ad.totals||{};var ac=adt.cost||0;var ack=adt.clicks||0;var aimp=adt.impressions||0;
 var cmp=await fetch('/api/ga4?year='+cy+'&quarter='+cq).then(function(r){return r.json()}).catch(function(){return{}});
 var cs=cmp.totals?.sessions||0;
-var cap=sr(sa,cy,'apps_annual')||0;
-var cen=sr(sa,cy,'total_enquiries_annual')||0;
-var cms=sr(sa,cy,'media_spend_annual')||0;
+// Compare year - also try from current stats
+var c9=st.byMonth?.['9']||{};
+var cap=c9.apps_annual||sr(sa,cy,'apps_annual')||0;
+var cen=c9.total_enquiries_annual||sr(sa,cy,'total_enquiries_annual')||0;
+var cms=c9.media_spend_annual||sr(sa,cy,'media_spend_annual')||0;
 var h='<div class="kr">'+
 kp('£'+fm(Math.round(msp)),ca(msp,cms),'Media Spend','BILLS · VERIFIED')+
 kp(apps,ca(apps,cap),'Applications '+y,'TYPEFORM')+
@@ -110,6 +114,7 @@ kp(fm(sess),ca(sess,cs),'Sessions · '+ns.join('-'),'GA4 · LIVE')+
 kp(enq,ca(enq,cen),'Total Enquiries','ALL ROUTES')+
 kp(ac?'£'+fm(Math.round(ac)):'—',null,'Google Ads Spend','GOOGLE ADS · LIVE')+
 kp(ack?fm(ack):'—',null,'Ad Clicks · '+ns.join('-'),'GOOGLE ADS')+
+kp(apps?'−'+(Math.round((1-apps/969)*100))+'%':'—',null,'vs FY24/25 Record (969 apps)','ANNUAL REVIEW')+
 '</div>'+
 '<div class="s"><div class="sh"><h2>Monthly Trends</h2><span class="tag">'+y+' vs '+cy+' &middot; YoY</span></div><div class="g2">'+
 '<div class="cx"><canvas id="c1"></canvas></div>'+
