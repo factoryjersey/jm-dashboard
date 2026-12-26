@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · Jersey Mutual marketing report</title>
+<link rel="stylesheet" href="/style.css">
+<main class="login"><form method="post" action="/login">
+  <h1>Jersey Mutual marketing report</h1>
+  <p id="err" role="alert" hidden></p>
+  <label>Password<input type="password" name="password" autocomplete="current-password" required autofocus></label>
+  <button>Sign in</button>
+</form></main>
+<script>
+  const q = new URLSearchParams(location.search), e = document.getElementById('err');
+  if (q.has('again')) { e.hidden = false; e.textContent = 'That password is not right. Try again.'; }
+  if (q.has('wait')) { e.hidden = false; e.textContent = 'Too many attempts. Try again in 15 minutes.'; }
+</script>
+</html>
