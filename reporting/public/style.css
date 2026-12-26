@@ -76,12 +76,14 @@ td small { display: block; font-size: 13px; color: var(--ink-2); }
 .msg { padding: 80px 0; color: var(--ink-2); }
 
 .login { min-height: 100vh; display: grid; place-content: center; padding: 24px; background: var(--wash); }
-.login form { width: min(340px, 86vw); }
+.login > div { width: min(340px, 86vw); }
 .login h1 { font-size: 28px; margin: 0 0 20px; }
 .login input { display: block; width: 100%; font: inherit; padding: 10px 12px; border: 1px solid #8795a6; border-radius: 6px; margin: 6px 0 14px; background: #fff; color: inherit; }
 .login button { width: 100%; background: var(--ink); color: #fff; }
 .login button:hover { background: #21405f !important; }
 .login p { color: var(--bad); margin: 0 0 14px; }
+.login p.say { color: inherit; }
+.login a { display: block; margin-top: 16px; text-align: center; }
 
 @media (max-width: 860px) {
   .kpis { grid-template-columns: 1fr 1fr; }

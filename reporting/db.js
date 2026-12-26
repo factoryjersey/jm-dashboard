@@ -35,6 +35,11 @@ CREATE TABLE IF NOT EXISTS channels (
 CREATE TABLE IF NOT EXISTS quote_sources (
   first_month date NOT NULL, last_month date NOT NULL, source text NOT NULL, quotes int NOT NULL,
   PRIMARY KEY (first_month, last_month, source));
+-- How many of those quotes became policies, where Jersey Mutual said.
+ALTER TABLE quote_sources ADD COLUMN IF NOT EXISTS taken_up int;
+CREATE TABLE IF NOT EXISTS login_codes (
+  email text PRIMARY KEY, hash text NOT NULL, expires_at timestamptz NOT NULL, tries int NOT NULL DEFAULT 0,
+  sent_at timestamptz NOT NULL DEFAULT now(), sends int NOT NULL DEFAULT 1, hour_from timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS legacy_snapshot (
   path text NOT NULL, payload jsonb NOT NULL, fetched_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (path, fetched_at));
@@ -78,8 +83,9 @@ export function importData(d) {
       `INSERT INTO annual VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (fy, section, line, kind) DO UPDATE SET value=$5, source=$6`,
       [a.fy, a.section, a.line, a.kind, a.value, a.source]);
     for (const s of d.quote_sources ?? []) await c.query(
-      `INSERT INTO quote_sources VALUES ($1,$2,$3,$4) ON CONFLICT (first_month, last_month, source) DO UPDATE SET quotes=$4`,
-      [s.first_month, s.last_month, s.source, s.quotes]);
+      `INSERT INTO quote_sources (first_month, last_month, source, quotes, taken_up) VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (first_month, last_month, source) DO UPDATE SET quotes=$4, taken_up=$5`,
+      [s.first_month, s.last_month, s.source, s.quotes, s.taken_up ?? null]);
     const pl = d.placements ?? [];
     await c.query('DELETE FROM placements WHERE source = ANY($1)', [[...new Set(pl.map(p => p.source))]]);
     for (const p of pl) await c.query(
@@ -98,7 +104,7 @@ export async function reportData() {
     q('SELECT year, quarter, month, media, ref, execution, format, schedule FROM placements ORDER BY id'),
     q('SELECT fy, section, line, kind, value, source FROM annual'),
     q('SELECT month, channel, sessions FROM channels ORDER BY month'),
-    q('SELECT first_month, last_month, source, quotes FROM quote_sources ORDER BY quotes DESC'),
+    q('SELECT first_month, last_month, source, quotes, taken_up FROM quote_sources ORDER BY quotes DESC'),
     q('SELECT DISTINCT ON (source) source, ok, ran_at FROM sync_runs ORDER BY source, ran_at DESC'),
   ]);
   return { metrics, published, spend, placements, annual, channels, quoteSources, syncs };

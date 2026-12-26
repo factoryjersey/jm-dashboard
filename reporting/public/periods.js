@@ -33,7 +33,7 @@ export const RATIOS = {
 };
 
 // Rates reported month by month. A quarter's rate is weighted by the volume behind each month.
-export const WEIGHTED = { retention: 'renewals_invited', strike_rate: 'quotes_issued' };
+export const WEIGHTED = { retention: 'renewals_invited', strike_rate: 'quotes_issued', index_linking: 'quotes_issued' };
 // Readings at the start of a month. A quarter shows its latest one, never a sum.
 export const READINGS = ['policy_count', 'total_sums_insured', 'gwp'];
 // Can be negative, so a change is an amount, not a percentage.
@@ -42,7 +42,9 @@ const NET = ['net_policies', 'net_premium'];
 // with the months it covers instead of being left blank.
 export const SALES = ['premium_invited', 'renewals_invited', 'renewals_secured', 'retention', 'premium_lost', 'policies_lost',
   'quotes_issued', 'quotes_secured', 'strike_rate', 'buildings_insured', 'contents_insured', 'other_insured', 'new_premium',
-  ...NET, ...READINGS];
+  'enquiries', 'quoted_sum_insured', 'quoted_premium', 'quotes_buildings', 'index_linking', ...NET, ...READINGS];
+// A period is offered once either of these is held for it.
+const ANCHORS = ['applications', 'quotes_issued'];
 export const isDifference = metric => metric in WEIGHTED || NET.includes(metric);
 
 // Jersey Mutual's financial year starts in October, so its quarter numbers run one ahead.
@@ -59,7 +61,10 @@ export function model(data, now) {
     cell.set(k, { month: s.month, metric: 'media_spend', value: (c?.value ?? 0) + s.amount, source: 'Factory media invoices' });
   }
   const published = new Map(data.published.map(p => [`${p.year}|${p.quarter}|${p.metric}`, p]));
-  const publishedFor = (p, metric) => published.get(`${p.key.slice(0, 4)}|${quarterOf(p.key)}|${metric}`);
+  // Quarterly reports from before the online form counted every quote as an application. Those
+  // figures are held as quotes issued, so they are never shown as online applications.
+  const formStart = data.metrics.filter(m => m.metric === 'applications' && m.value != null).map(m => m.month).sort()[0];
+  const publishedFor = (p, metric) => metric === 'applications' && !(p.key >= formStart) ? undefined : published.get(`${p.key.slice(0, 4)}|${quarterOf(p.key)}|${metric}`);
 
   // status: 'ok' | 'progress' (period still running, value is to date) | 'partial' (some
   // months of a finished quarter, named in note) | 'missing'
@@ -97,10 +102,11 @@ export function model(data, now) {
   }
 
   function periods(view) {
-    const keys = data.metrics.filter(m => m.metric === 'applications' && m.value != null).map(m => view === 'quarter' ? quarterStart(m.month) : m.month);
+    const start = m => view === 'quarter' ? quarterStart(m) : m;
+    const keys = data.metrics.filter(m => ANCHORS.includes(m.metric) && m.value != null).map(m => start(m.month));
     if (view === 'quarter') for (const p of data.published) keys.push(`${p.year}-${String(p.quarter * 3 - 2).padStart(2, '0')}-01`);
     return [...new Set(keys)].filter(k => k <= thisMonth).sort().map(key => ({ view, key }))
-      .filter(p => get(p, 'applications').value != null);
+      .filter(p => ANCHORS.some(k => get(p, k).value != null));
   }
   const latest = view => periods(view).filter(p => get(p, 'applications').status === 'ok').at(-1) ?? periods(view).at(-1);
 
@@ -115,5 +121,24 @@ export function model(data, now) {
   };
   // Notes attached to the monthly figures behind a period.
   const notesFor = (p, metrics) => [...new Set(months(p).flatMap(m => metrics.map(k => cell.get(`${m}|${k}`)?.note)).filter(Boolean))];
-  return { get, change, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
+  // Jersey Mutual's source breakdowns: the months inside the period added together or, failing
+  // that, one longer breakdown that spans it.
+  function quoteSources(p) {
+    const all = data.quoteSources ?? [], ms = months(p);
+    const inside = all.filter(s => s.first_month >= ms[0] && s.last_month <= ms.at(-1));
+    const wide = all.filter(s => s.first_month <= ms[0] && s.last_month >= ms.at(-1));
+    const rows = inside.length ? inside : wide.filter(s => s.first_month === wide[0].first_month && s.last_month === wide[0].last_month);
+    if (!rows.length) return null;
+    const by = new Map(), covered = new Set();
+    for (const r of rows) {
+      const x = by.get(r.source) ?? { source: r.source, quotes: 0, taken: 0 };
+      x.quotes += r.quotes; x.taken += r.taken_up ?? 0; by.set(r.source, x);
+      for (let m = r.first_month; m <= r.last_month; m = addMonths(m, 1)) covered.add(m);
+    }
+    const list = [...covered].sort(), sum = k => [...by.values()].reduce((n, x) => n + x[k], 0);
+    const issued = list.map(m => cell.get(`${m}|quotes_issued`)?.value);
+    return { rows: [...by.values()].sort((a, b) => b.quotes - a.quotes || b.taken - a.taken), months: list, spans: !inside.length, quotes: sum('quotes'),
+      taken: rows.every(r => r.taken_up != null) ? sum('taken') : null, issued: issued.every(v => v != null) ? issued.reduce((a, b) => a + b, 0) : null };
+  }
+  return { get, change, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
 }

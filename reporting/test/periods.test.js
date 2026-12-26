@@ -35,11 +35,11 @@ test('the running quarter is to date and is not compared', () => {
   assert.equal(model(gap, '2026-12-26').get(Q('2026-10'), 'applications').value, null);
 });
 
-test('published quarters fill in only where monthly counts do not exist', () => {
+test('a published quarter is noted beside the monthly count, and ignored from before the online form', () => {
   const pub = (year, quarter, value) => ({ year, quarter, metric: 'applications', value });
   const d = { ...base, metrics: [m('2023-05', 'applications', 7), ...[['2024-10', 10], ['2024-11', 20], ['2024-12', 30]].map(([k, v]) => m(k, 'applications', v))], published: [pub(2023, 2, 90), pub(2024, 4, 50)] };
   const x = model(d, '2026-12-26');
-  assert.equal(x.get(Q('2023-04'), 'applications').value, 90);
+  assert.equal(x.get(Q('2023-04'), 'applications').value, null);
   assert.equal(x.reportedAs(Q('2023-04')), null);
   assert.equal(x.get(Q('2024-10'), 'applications').value, 60);
   assert.equal(x.reportedAs(Q('2024-10')), 50);
@@ -78,4 +78,21 @@ test('ratios divide totals, not averages of months', () => {
 
 test('months without responses count as zero', () => {
   assert.deepEqual(fillZeros({ '2025-12-01': 2, '2026-02-01': 1 }, '2026-03-01'), { '2025-12-01': 2, '2026-01-01': 0, '2026-02-01': 1, '2026-03-01': 0 });
+});
+
+test('quote sources add up the months of a quarter, or fall back to a longer breakdown', () => {
+  const s = (a, b, source, quotes, taken_up) => ({ first_month: a + '-01', last_month: b + '-01', source, quotes, taken_up });
+  const d = { ...base, metrics: [m('2022-01', 'quotes_issued', 9), m('2022-02', 'quotes_issued', 5)],
+    quoteSources: [s('2022-01', '2022-01', 'Radio', 4, 1), s('2022-02', '2022-02', 'Radio', 5, 2), s('2022-01', '2022-01', 'Website', 3, 3), s('2022-07', '2022-12', 'Radio', 8, null)] };
+  const x = model(d, '2026-12-26'), q = x.quoteSources(Q('2022-01'));
+  assert.deepEqual(q.rows, [{ source: 'Radio', quotes: 9, taken: 3 }, { source: 'Website', quotes: 3, taken: 3 }]);
+  assert.deepEqual([q.quotes, q.taken, q.issued, q.spans, q.months.length], [12, 6, 14, false, 2]);
+  const w = x.quoteSources(M('2022-08'));
+  assert.deepEqual([w.spans, w.quotes, w.taken, w.issued, w.months.length], [true, 8, null, null, 6]);
+  assert.equal(x.quoteSources(Q('2022-04')), null);
+});
+
+test('periods before online applications are offered when quotes are held', () => {
+  const d = { ...base, metrics: [m('2018-01', 'quotes_issued', 5), m('2024-01', 'applications', 3), m('2024-02', 'ad_clicks', 3)] };
+  assert.deepEqual(model(d, '2026-12-26').periods('month').map(p => p.key), ['2018-01-01', '2024-01-01']);
 });

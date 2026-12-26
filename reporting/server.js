@@ -1,17 +1,14 @@
 import express from 'express';
-import { createHmac, createHash, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { migrate, importData, reportData, pool } from './db.js';
 import { syncAll } from './sync.js';
+import { CODE_MINUTES, SESSION_MS, addresses, issueCode, normalise, same, sealer, sendCode, useCode } from './auth.js';
 
-const { REPORT_PASSWORD, SESSION_SECRET, IMPORT_TOKEN, PORT = 3000, NODE_ENV } = process.env;
-if (!REPORT_PASSWORD || !SESSION_SECRET || !IMPORT_TOKEN) throw new Error('REPORT_PASSWORD, SESSION_SECRET and IMPORT_TOKEN must be set');
-
-const hash = s => createHash('sha256').update(String(s)).digest();
-const same = (a, b) => timingSafeEqual(hash(a), hash(b));
-// The password is part of the signature, so changing it signs everyone out.
-const sign = exp => createHmac('sha256', SESSION_SECRET).update(`${exp}.${REPORT_PASSWORD}`).digest('hex');
-const DAYS = 30;
+const { SESSION_SECRET, IMPORT_TOKEN, RESEND_API_KEY, LOGIN_FROM, ALLOWED_EMAILS, PORT = 3000, NODE_ENV } = process.env;
+if (!SESSION_SECRET || !IMPORT_TOKEN || !RESEND_API_KEY || !LOGIN_FROM) throw new Error('SESSION_SECRET, IMPORT_TOKEN, RESEND_API_KEY and LOGIN_FROM must be set');
+const allowed = addresses(ALLOWED_EMAILS);
+if (!allowed.size) throw new Error('ALLOWED_EMAILS must list at least one address');
+const seals = sealer(SESSION_SECRET);
 
 const pub = fileURLToPath(new URL('./public', import.meta.url));
 const app = express();
@@ -23,20 +20,36 @@ app.use((req, res, next) => {
 });
 app.get('/healthz', async (req, res) => { await pool.query('SELECT 1'); res.json({ ok: true }); });
 
-const signedIn = req => {
-  const [exp, sig] = (/(?:^|; )jm=([^;]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '').split('.');
-  return !!sig && +exp > Date.now() && same(sig, sign(exp));
-};
+const cookie = (req, name) => new RegExp(`(?:^|; )${name}=([^;]+)`).exec(req.headers.cookie ?? '')?.[1];
+const cookieOptions = maxAge => ({ httpOnly: true, sameSite: 'lax', secure: NODE_ENV === 'production', maxAge });
+// The list is checked on every request, so taking an address off it signs that person out.
+const signedIn = req => allowed.has(seals.open('session', cookie(req, 'jm')));
 
 const attempts = new Map();
 setInterval(() => attempts.clear(), 15 * 60e3).unref();
-app.post('/login', express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
+const limit = (req, res, next) => {
   const n = attempts.get(req.ip) ?? 0;
   if (n >= 10) return res.redirect(303, '/login?wait=1');
-  if (!same(req.body?.password ?? '', REPORT_PASSWORD)) { attempts.set(req.ip, n + 1); return res.redirect(303, '/login?again=1'); }
+  attempts.set(req.ip, n + 1);
+  next();
+};
+const form = express.urlencoded({ extended: false, limit: '2kb' });
+// The answer is the same for every address, so the form does not reveal who has access.
+app.post('/login', limit, form, (req, res) => {
+  const email = normalise(req.body?.email).slice(0, 254), wait = CODE_MINUTES * 60e3;
+  if (allowed.has(email)) issueCode(pool, seals, email)
+    .then(code => code && sendCode({ key: RESEND_API_KEY, from: LOGIN_FROM, to: email, code }))
+    .catch(e => console.error('login code', e.message));
+  res.cookie('jm_wait', seals.seal('wait', email, Date.now() + wait), cookieOptions(wait));
+  res.redirect(303, '/login?code=1');
+});
+app.post('/login/code', limit, form, async (req, res) => {
+  const email = seals.open('wait', cookie(req, 'jm_wait'));
+  if (!email) return res.redirect(303, '/login?late=1');
+  if (!allowed.has(email) || !await useCode(pool, seals, email, req.body?.code)) return res.redirect(303, '/login?code=1&again=1');
   attempts.delete(req.ip);
-  const exp = Date.now() + DAYS * 864e5;
-  res.cookie('jm', `${exp}.${sign(exp)}`, { httpOnly: true, sameSite: 'lax', secure: NODE_ENV === 'production', maxAge: DAYS * 864e5 });
+  res.clearCookie('jm_wait', cookieOptions());
+  res.cookie('jm', seals.seal('session', email, Date.now() + SESSION_MS), cookieOptions(SESSION_MS));
   res.redirect(303, '/');
 });
 app.get('/login', (req, res) => res.sendFile('login.html', { root: pub }));
