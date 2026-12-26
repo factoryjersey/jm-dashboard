@@ -92,11 +92,12 @@ ys.onchange=load;document.getElementById('quarterSelect').onchange=load;
 function dc(id){if(charts[id]){charts[id].destroy();delete charts[id]}}
 function mc(id,type,labels,datasets,opts){
 dc(id);var ctx=document.getElementById(id);if(!ctx)return;
-charts[id]=new Chart(ctx,{type:type,data:{labels:labels,datasets:datasets.map(function(d){return Object.assign({},d,{borderWidth:1.5,borderRadius:3,pointRadius:1.5,pointHoverRadius:3})})},
-options:Object.assign({responsive:true,maintainAspectRatio:false,interaction:{intersect:false,mode:'index'},
+var cfg={type:type,data:{labels:labels,datasets:datasets.map(function(d){return Object.assign({},d,{borderWidth:1.5,borderRadius:3,pointRadius:1.5,pointHoverRadius:3})})}};
+cfg.options=Object.assign({responsive:true,maintainAspectRatio:false,interaction:{intersect:false,mode:'index'},
 plugins:{legend:{display:datasets.length>1,position:'bottom',labels:{boxWidth:8,padding:4,font:{size:8,family:'Inter'}}},
 tooltip:{backgroundColor:'rgba(20,42,69,.95)',titleFont:{size:9},bodyFont:{size:8},padding:6,cornerRadius:5}},
-scales:{y:{beginAtZero:true,grid:{color:'rgba(0,0,0,.04)'},ticks:{font:{size:8,family:'Inter'}}},x:{grid:{display:false},ticks:{font:{size:8,family:'Inter'}}}}},opts||{}))}
+scales:{y:{beginAtZero:true,grid:{color:'rgba(0,0,0,.04)'},ticks:{font:{size:8,family:'Inter'}}},x:{grid:{display:false},ticks:{font:{size:8,family:'Inter'}}}}},opts||{});
+charts[id]=new Chart(ctx,cfg);}
 function mq(q){return q>0?[(q-1)*3+1,(q-1)*3+2,(q-1)*3+3]:[1,2,3,4,5,6,7,8,9,10,11,12]}
 function sr(rows,y,k){var r=rows.filter(function(r){return r.year===y&&r.metric_key===k});return r.length?r.reduce(function(s,r){return s+r.metric_value},0):0}
 function chg(a,b){if(!a||!b)return null;return((a-b)/b*100)}
