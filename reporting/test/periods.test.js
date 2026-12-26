@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { model, label, shift, lastYear, addMonths, fillZeros } from '../public/periods.js';
+import { model, label, shift, lastYear, addMonths, fillZeros, jmQuarter } from '../public/periods.js';
 
 const m = (month, metric, value, note) => ({ month: month + '-01', metric, value, source: 't', note });
 const base = { metrics: [], published: [], spend: [] };
@@ -35,18 +35,40 @@ test('the running quarter is to date and is not compared', () => {
   assert.equal(model(gap, '2026-12-26').get(Q('2026-10'), 'applications').value, null);
 });
 
-test('published quarters fill in where monthly counts do not exist', () => {
-  const d = { ...base, metrics: [m('2023-05', 'applications', 23)], published: [{ year: 2023, quarter: 2, metric: 'applications', value: 145 }] };
+test('published quarters fill in only where monthly counts do not exist', () => {
+  const pub = (year, quarter, value) => ({ year, quarter, metric: 'applications', value });
+  const d = { ...base, metrics: [m('2023-05', 'applications', 7), ...[['2024-10', 10], ['2024-11', 20], ['2024-12', 30]].map(([k, v]) => m(k, 'applications', v))], published: [pub(2023, 2, 90), pub(2024, 4, 50)] };
   const x = model(d, '2026-12-26');
-  assert.equal(x.get(Q('2023-04'), 'applications').value, 145);
-  assert.equal(x.monthlyTotal(Q('2023-04')), null);
+  assert.equal(x.get(Q('2023-04'), 'applications').value, 90);
+  assert.equal(x.reportedAs(Q('2023-04')), null);
+  assert.equal(x.get(Q('2024-10'), 'applications').value, 60);
+  assert.equal(x.reportedAs(Q('2024-10')), 50);
 });
 
-test('a published quarter wins, and the differing monthly total is reported', () => {
-  const d = { ...base, metrics: [['2024-10', 114], ['2024-11', 84], ['2024-12', 80]].map(([k, v]) => m(k, 'applications', v)), published: [{ year: 2024, quarter: 4, metric: 'applications', value: 244 }] };
+test('a quarterly rate is weighted by volume and changes in points', () => {
+  const d = { ...base, metrics: [['2025-01', 50, 100], ['2025-02', 50, 100], ['2025-03', 20, 400], ['2024-01', 25, 1], ['2024-02', 25, 1], ['2024-03', 25, 1]].flatMap(([k, r, n]) => [m(k, 'strike_rate', r), m(k, 'quotes_issued', n)]) };
   const x = model(d, '2026-12-26');
-  assert.equal(x.get(Q('2024-10'), 'applications').value, 244);
-  assert.equal(x.monthlyTotal(Q('2024-10')), 278);
+  assert.equal(x.get(Q('2025-01'), 'strike_rate').value, 30);
+  assert.equal(x.change(Q('2025-01'), Q('2024-01'), 'strike_rate'), 5);
+});
+
+test('part of a quarter of sales figures says which months, and is not compared', () => {
+  const d = { ...base, metrics: [['2026-07', 5], ['2026-08', 6], ['2025-07', 1], ['2025-08', 1], ['2025-09', 1]].map(([k, v]) => m(k, 'quotes_issued', v)) };
+  const x = model(d, '2026-12-26'), g = x.get(Q('2026-07'), 'quotes_issued');
+  assert.deepEqual([g.value, g.status, g.note], [11, 'partial', 'Jul and Aug only']);
+  assert.equal(x.change(Q('2026-07'), Q('2025-07'), 'quotes_issued'), null);
+  const whole = { ...d, published: [{ year: 2026, quarter: 3, metric: 'quotes_issued', value: 20 }] };
+  assert.equal(model(whole, '2026-12-26').get(Q('2026-07'), 'quotes_issued').value, 20);
+});
+
+test('policies in force are the latest reading, never a sum', () => {
+  const d = { ...base, metrics: [m('2025-10', 'policy_count', 300), m('2025-11', 'policy_count', 290)] };
+  assert.equal(model(d, '2026-12-26').get(Q('2025-10'), 'policy_count').value, 290);
+});
+
+test('financial year quarters start in October', () => {
+  assert.equal(jmQuarter('2025-10-01'), 'Q1 2025/26');
+  assert.equal(jmQuarter('2026-07-01'), 'Q4 2025/26');
 });
 
 test('ratios divide totals, not averages of months', () => {

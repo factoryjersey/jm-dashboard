@@ -12,8 +12,8 @@ CREATE TABLE IF NOT EXISTS metrics (
   value numeric, rank int NOT NULL DEFAULT 1, note text,
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (month, metric, source));
--- One value per month and metric: the lowest rank wins. 0 = known gap or manual
--- correction, 1 = verified report or workbook, 2 = live API, 3 = fallback.
+-- One value per month and metric: the lowest rank wins. 0 = Typeform form counts,
+-- or a known gap, 1 = verified report or workbook, 2 = live API, 3 = fallback.
 CREATE OR REPLACE VIEW monthly_report AS
   SELECT DISTINCT ON (month, metric) month, metric, value, source, note, updated_at
   FROM metrics ORDER BY month, metric, rank, updated_at DESC;
@@ -31,6 +31,10 @@ CREATE TABLE IF NOT EXISTS annual (
   PRIMARY KEY (fy, section, line, kind));
 CREATE TABLE IF NOT EXISTS channels (
   month date NOT NULL, channel text NOT NULL, sessions int NOT NULL, PRIMARY KEY (month, channel));
+-- Where Jersey Mutual says its quotes came from. Only some periods are broken down.
+CREATE TABLE IF NOT EXISTS quote_sources (
+  first_month date NOT NULL, last_month date NOT NULL, source text NOT NULL, quotes int NOT NULL,
+  PRIMARY KEY (first_month, last_month, source));
 CREATE TABLE IF NOT EXISTS legacy_snapshot (
   path text NOT NULL, payload jsonb NOT NULL, fetched_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (path, fetched_at));
@@ -73,25 +77,29 @@ export function importData(d) {
     for (const a of d.annual ?? []) await c.query(
       `INSERT INTO annual VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (fy, section, line, kind) DO UPDATE SET value=$5, source=$6`,
       [a.fy, a.section, a.line, a.kind, a.value, a.source]);
+    for (const s of d.quote_sources ?? []) await c.query(
+      `INSERT INTO quote_sources VALUES ($1,$2,$3,$4) ON CONFLICT (first_month, last_month, source) DO UPDATE SET quotes=$4`,
+      [s.first_month, s.last_month, s.source, s.quotes]);
     const pl = d.placements ?? [];
     await c.query('DELETE FROM placements WHERE source = ANY($1)', [[...new Set(pl.map(p => p.source))]]);
     for (const p of pl) await c.query(
       `INSERT INTO placements (year, quarter, month, media, ref, execution, format, schedule, source) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
       [p.year, p.quarter, p.month, p.media, p.ref, p.execution, p.format, p.schedule, p.source]);
-    return Object.fromEntries(['metrics', 'published', 'spend_items', 'placements', 'annual'].map(k => [k, d[k]?.length ?? 0]));
+    return Object.fromEntries(['metrics', 'published', 'spend_items', 'placements', 'annual', 'quote_sources'].map(k => [k, d[k]?.length ?? 0]));
   });
 }
 
 export async function reportData() {
   const q = async s => (await pool.query(s)).rows;
-  const [metrics, published, spend, placements, annual, channels, syncs] = await Promise.all([
+  const [metrics, published, spend, placements, annual, channels, quoteSources, syncs] = await Promise.all([
     q('SELECT month, metric, value, source, note FROM monthly_report ORDER BY month'),
     q('SELECT year, quarter, metric, value, source FROM published'),
     q('SELECT month, item, grp, sum(amount) AS amount FROM spend_items GROUP BY 1,2,3 ORDER BY 1'),
     q('SELECT year, quarter, month, media, ref, execution, format, schedule FROM placements ORDER BY id'),
     q('SELECT fy, section, line, kind, value, source FROM annual'),
     q('SELECT month, channel, sessions FROM channels ORDER BY month'),
+    q('SELECT first_month, last_month, source, quotes FROM quote_sources ORDER BY quotes DESC'),
     q('SELECT DISTINCT ON (source) source, ok, ran_at FROM sync_runs ORDER BY source, ran_at DESC'),
   ]);
-  return { metrics, published, spend, placements, annual, channels, syncs };
+  return { metrics, published, spend, placements, annual, channels, quoteSources, syncs };
 }

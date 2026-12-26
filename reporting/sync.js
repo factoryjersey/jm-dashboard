@@ -45,19 +45,34 @@ async function countForm(form) {
   }
 }
 
+// Typeform is the source of truth for every form, so its counts outrank all others (rank 0).
+// A metric can add up several forms: the application form was replaced in September 2024.
 async function typeform() {
-  const forms = { applications: env.TYPEFORM_APPLICATION_FORM || 'xDagRbI6', contacts: env.TYPEFORM_CONTACT_FORM, callbacks: env.TYPEFORM_CALLBACK_FORM };
-  const out = [];
-  for (const [metric, form] of Object.entries(forms)) {
-    if (!form) continue;
-    const counts = fillZeros(await countForm(form), jerseyMonth(new Date().toISOString()));
-    const from = metric === 'applications' ? LIVE_FROM : '2000-01-01';
-    const months = Object.entries(counts).filter(([m]) => m >= from);
-    await tx(async c => { for (const [month, value] of months) await upsertMetric(c, { month, metric, value, source: 'Typeform', rank: 2 }); });
-    out.push(`${metric}: ${months.map(([m, v]) => `${m.slice(0, 7)}=${v}`).sort().join(' ')}`);
+  const headers = { Authorization: `Bearer ${env.TYPEFORM_PAT}` };
+  const forms = { applications: env.TYPEFORM_APPLICATION_FORMS || 'xDagRbI6,LNj4SAWp', contacts: env.TYPEFORM_CONTACT_FORM, callbacks: env.TYPEFORM_CALLBACK_FORM };
+  const list = v => Object.entries(v).sort().map(([m, n]) => `${m.slice(0, 7)}=${n}`).join(' ');
+  const out = [], used = [];
+  for (const [metric, ids] of Object.entries(forms)) {
+    if (!ids) continue;
+    const total = {};
+    for (const id of ids.split(',')) {
+      const counts = await countForm(id);
+      for (const [m, n] of Object.entries(counts)) total[m] = (total[m] ?? 0) + n;
+      out.push(`${metric} ${id}: ${list(counts)}`);
+      used.push(id);
+    }
+    const months = Object.entries(fillZeros(total, jerseyMonth(new Date().toISOString())));
+    await tx(async c => {
+      await c.query("DELETE FROM metrics WHERE metric = $1 AND source = 'Typeform'", [metric]);
+      for (const [month, value] of months) await upsertMetric(c, { month, metric, value, source: 'Typeform', rank: 0 });
+    });
   }
-  const list = await getJson('https://api.typeform.com/forms?page_size=200', { headers: { Authorization: `Bearer ${env.TYPEFORM_PAT}` } });
-  out.push('forms: ' + list.items.map(f => `${f.id} "${f.title}"`).join('; '));
+  // Name any other application form that has responses, so a new one is not missed.
+  const all = await getJson('https://api.typeform.com/forms?page_size=200', { headers });
+  for (const f of all.items.filter(f => !used.includes(f.id) && /appl|draft/i.test(f.title))) {
+    const r = await getJson(`https://api.typeform.com/forms/${f.id}/responses?page_size=1&response_type=completed`, { headers });
+    if (r.total_items) out.push(`not counted: ${f.id} "${f.title}" ${r.total_items} responses`);
+  }
   return out.join(' | ');
 }
 

@@ -1,4 +1,4 @@
-import { model, months, shift, lastYear, label, shortMonth, quarterOf, addMonths } from './periods.js';
+import { model, months, shift, lastYear, label, shortMonth, quarterOf, addMonths, jmQuarter, WEIGHTED, SALES } from './periods.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -6,6 +6,9 @@ const num = v => Math.round(v).toLocaleString('en-GB');
 const gbp = v => '£' + num(v);
 const gbp2 = v => '£' + v.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dec = v => v.toFixed(2);
+const rate = v => v.toFixed(1) + '%';
+const signed = f => v => (v > 0 ? '+' : v < 0 ? '−' : '') + f(Math.abs(v));
+const mil = v => '£' + (v / 1e6).toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + 'm';
 
 const METRICS = {
   applications: { name: 'Online applications', f: num, up: 'good' },
@@ -18,15 +21,42 @@ const METRICS = {
   ad_spend: { name: 'Google Ads spend', f: gbp },
   cpc: { name: 'Cost per click', f: gbp2, up: 'bad' },
   media_spend: { name: 'Media spend invoiced', f: gbp },
+  quotes_issued: { name: 'Quotes issued', f: num, up: 'good', group: 'New business' },
+  quotes_secured: { name: 'Quotes secured', f: num, up: 'good', group: 'New business' },
+  strike_rate: { name: 'Strike rate', f: rate, up: 'good', group: 'New business' },
+  new_premium: { name: 'New business premium', f: gbp, up: 'good', group: 'New business' },
+  buildings_insured: { name: 'Buildings sum insured', f: mil, group: 'New business' },
+  contents_insured: { name: 'Contents sum insured', f: mil, group: 'New business' },
+  other_insured: { name: 'Other sum insured', f: mil, group: 'New business' },
+  renewals_invited: { name: 'Renewals invited', f: num, group: 'Renewals' },
+  premium_invited: { name: 'Premium invited', f: gbp, group: 'Renewals' },
+  renewals_secured: { name: 'Policies renewed', f: num, up: 'good', group: 'Renewals' },
+  retention: { name: 'Retention rate', f: rate, up: 'good', group: 'Renewals' },
+  policies_lost: { name: 'Policies lost', f: num, up: 'bad', group: 'Renewals' },
+  premium_lost: { name: 'Premium lost', f: gbp, up: 'bad', group: 'Renewals' },
+  net_policies: { name: 'Net policies gained or lost', f: signed(num), up: 'good', group: 'Overall position' },
+  net_premium: { name: 'Net premium gained or lost', f: signed(gbp), up: 'good', group: 'Overall position' },
+  policy_count: { name: 'Policies in force', f: num, up: 'good', group: 'Overall position' },
+  total_sums_insured: { name: 'Total sums insured', f: mil, group: 'Overall position' },
+  gwp: { name: 'Gross written premium', f: gbp, up: 'good', group: 'Overall position' },
 };
+const MARKETING = Object.keys(METRICS).filter(k => !METRICS[k].group);
 const KPIS = ['applications', 'sessions', 'conversion', 'ad_spend', 'media_spend'];
+const SALES_KPIS = ['quotes_issued', 'strike_rate', 'new_premium', 'retention', 'net_premium'];
 
 let data, M, p;
 
-const pct = v => v == null ? null : Math.abs(v) < .5 ? 'No change' : `${v > 0 ? 'Up' : 'Down'} ${Math.abs(v).toFixed(0)}%`;
+// Rates move in percentage points, net figures by an amount, everything else in per cent.
+const flat = (metric, v) => Math.abs(v) < (metric in WEIGHTED ? .05 : .5);
+const moved = (metric, v) => {
+  if (v == null) return null;
+  if (flat(metric, v)) return 'No change';
+  const n = Math.abs(v), size = metric in WEIGHTED ? `${n.toFixed(1)} points` : metric === 'net_premium' ? gbp(n) : metric === 'net_policies' ? num(n) : `${n.toFixed(0)}%`;
+  return `${v > 0 ? 'Up' : 'Down'} ${size}`;
+};
 const tone = (metric, v) => {
   const up = METRICS[metric].up;
-  return !up || v == null || Math.abs(v) < .5 ? '' : (v > 0) === (up === 'good') ? 'good' : 'bad';
+  return !up || v == null || flat(metric, v) ? '' : (v > 0) === (up === 'good') ? 'good' : 'bad';
 };
 const show = (per, metric) => { const g = M.get(per, metric); return g.value == null ? '–' : METRICS[metric].f(g.value); };
 
@@ -34,10 +64,11 @@ function kpi(metric) {
   const g = M.get(p, metric), ly = lastYear(p), pr = shift(p, -1);
   const line = (base, name) => {
     const c = M.change(p, base, metric);
-    return c == null ? '' : `<div class="c"><b class="${tone(metric, c)}">${pct(c)}</b> on ${esc(name)}</div>`;
+    return c == null ? '' : `<div class="c"><b class="${tone(metric, c)}">${moved(metric, c)}</b> on ${esc(name)}</div>`;
   };
   const under = g.status === 'missing' ? `<div class="c">${esc(g.note ?? (metric === 'media_spend' ? 'No invoices loaded' : 'Not recorded'))}</div>`
     : g.status === 'progress' ? '<div class="c">So far, period still running</div>'
+    : g.status === 'partial' ? `<div class="c">${esc(g.note)}</div>`
     : line(ly, label(ly, false)) + line(pr, label(pr, false)) || '<div class="c">Nothing earlier to compare</div>';
   return `<div class="kpi"><dt>${METRICS[metric].name}</dt><dd><div class="v">${show(p, metric)}</div>${under}</dd></div>`;
 }
@@ -66,17 +97,19 @@ function bars(id, points, f) {
   const max = niceMax(Math.max(1, ...points.flatMap(q => [q.a?.value ?? 0, q.b?.value ?? 0])));
   const y = v => T + ih * (1 - v / max), slot = iw / points.length;
   const two = points.some(q => q.b), w = Math.min(20, slot * (two ? .34 : .56));
-  const bar = (x, v, fill) => {
+  // Part of a quarter is drawn as an outline, so it does not read as a full total.
+  const bar = (x, d, fill) => {
+    const v = d?.value;
     if (!v) return '';
     const h = Math.max(1, ih * v / max), r = Math.min(4, h, w / 2), t = T + ih - h;
-    return `<path fill="${fill}" d="M${x},${T + ih}V${t + r}q0,${-r} ${r},${-r}h${w - 2 * r}q${r},0 ${r},${r}V${T + ih}z"/>`;
+    return `<path ${d.status === 'partial' ? `fill="${fill}" fill-opacity=".18" stroke="${fill}" stroke-width="1.5" stroke-dasharray="4 3"` : `fill="${fill}"`} d="M${x},${T + ih}V${t + r}q0,${-r} ${r},${-r}h${w - 2 * r}q${r},0 ${r},${r}V${T + ih}z"/>`;
   };
   let s = '';
   for (const t of [0, .5, 1]) s += `<line x1="${L}" x2="${W}" y1="${y(max * t)}" y2="${y(max * t)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(max * t) + 4}" text-anchor="end">${f(max * t)}</text>`;
   points.forEach((q, i) => {
     const cx = L + slot * (i + .5), x = two ? cx - w - 1 : cx - w / 2;
-    if (two) s += bar(x, q.b?.value, 'var(--prior)');
-    s += bar(two ? cx + 1 : x, q.a.value, 'var(--accent)');
+    if (two) s += bar(x, q.b, 'var(--prior)');
+    s += bar(two ? cx + 1 : x, q.a, 'var(--accent)');
     if (q.on && q.a.value != null) s += `<text class="on" x="${two ? cx + 1 + w / 2 : cx}" y="${y(q.a.value) - 6}" text-anchor="middle">${f(q.a.value)}</text>`;
     s += `<text class="${q.on ? 'on' : ''}" x="${cx}" y="${H - 8}" text-anchor="middle">${esc(q.label)}</text>`;
   });
@@ -86,7 +119,8 @@ function bars(id, points, f) {
   });
   return `<div class="chart"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`;
 }
-const tipLines = q => [q.title, ...[q.a, q.b].filter(Boolean).map(d => `${d.name}: ${d.value == null ? d.note ?? 'not recorded' : d.f(d.value)}${d.status === 'progress' ? ' so far' : ''}`)];
+const partNote = pts => pts.some(q => q.a.status === 'partial' || q.b?.status === 'partial') ? '<p class="after">Dashed bars cover only part of the quarter.</p>' : '';
+const tipLines = q => [q.title, ...[q.a, q.b].filter(Boolean).map(d => `${d.name}: ${d.value == null ? d.note ?? 'not recorded' : d.f(d.value)}${d.status === 'progress' ? ' so far' : d.status === 'partial' ? ` (${d.note})` : ''}`)];
 
 function trend(metric, title, sub) {
   const n = p.view === 'quarter' ? 6 : 12, f = METRICS[metric].f;
@@ -96,7 +130,44 @@ function trend(metric, title, sub) {
   });
   return `<section><h2>${title}</h2><p class="sub">${sub}</p>
     <div class="legend"><span><i style="background:var(--accent)"></i>${n === 12 ? 'Last 12 months' : 'Last 6 quarters'}</span><span><i style="background:var(--prior)"></i>Same period a year earlier</span></div>
-    ${bars(metric, pts, f)}</section>`;
+    ${bars(metric, pts, f)}${partNote(pts)}</section>`;
+}
+
+// Two different measures of the same unit side by side, over the same run of periods as trend().
+function pair(id, [ka, na], [kb, nb], title, sub) {
+  const n = p.view === 'quarter' ? 6 : 12, f = METRICS[ka].f;
+  const pts = Array.from({ length: n }, (_, i) => shift(p, i - n + 1)).map(q => ({
+    label: q.view === 'quarter' ? `Q${quarterOf(q.key)} ${q.key.slice(2, 4)}` : shortMonth(q.key), title: label(q), on: q.key === p.key,
+    a: { ...M.get(q, ka), f, name: na }, b: { ...M.get(q, kb), f, name: nb } }));
+  return `<section><h2>${title}</h2><p class="sub">${sub}</p>
+    <div class="legend"><span><i style="background:var(--prior)"></i>${nb}</span><span><i style="background:var(--accent)"></i>${na}</span></div>
+    ${bars(id, pts, f)}${partNote(pts)}</section>`;
+}
+
+const sameRange = s => { const a = { view: 'month', key: s.first_month }, b = { view: 'month', key: s.last_month }; return s.first_month === s.last_month ? label(a) : `${label(a).split(' ')[0]} to ${label(b)}`; };
+function quoteSources() {
+  const ms = months(p), rows = (data.quoteSources ?? []).filter(s => ms.includes(s.first_month) && ms.includes(s.last_month));
+  if (!rows.length) return '<section><h2>Where quotes came from</h2><p class="none">Jersey Mutual has not sent a source breakdown for this period.</p></section>';
+  const range = rows[0], tot = rows.reduce((n, r) => n + r.quotes, 0), web = rows.find(r => /website/i.test(r.source))?.quotes;
+  const forms = ms.filter(m => m >= range.first_month && m <= range.last_month).map(key => M.get({ view: 'month', key }, 'applications').value);
+  const cross = web != null && forms.every(v => v != null) ? `<p class="after">Typeform received ${num(forms.reduce((n, v) => n + v, 0))} applications in the same time. Jersey Mutual logged ${num(web)} quotes from its website. An application does not always become a quote.</p>` : '';
+  return `<section><h2>Where quotes came from</h2><p class="sub">${sameRange(range)}, as logged by Jersey Mutual.</p>
+    ${meterTable(['Source', 'Quotes', 'Share'], rows.map(r => [r.source, num(r.quotes), Math.round(r.quotes / tot * 100) + '%', r.quotes / rows[0].quotes]))}${cross}</section>`;
+}
+
+function sales() {
+  const last = M.latestSales(p.view);
+  if (!last) return '';
+  const head = `<h2 class="part">Quotes, renewals and policies</h2>`, from = "From Jersey Mutual's Sales Activity reports";
+  if (!SALES.some(k => M.get(p, k).value != null)) return `<div>${head}<p class="lede small">${p.key > last.key
+    ? `Jersey Mutual has not sent figures for ${label(p)} yet. The latest are for <a href="#${last.view}/${last.key.slice(0, 7)}">${label(last)}</a>.` : `Jersey Mutual's figures start in March 2024.`}</p></div>`;
+  return `<div>${head}<p class="lede small">${from}${p.view === 'quarter' ? `. This is ${jmQuarter(p.key)} in Jersey Mutual's financial year` : ''}.</p></div>
+    <dl class="kpis">${SALES_KPIS.map(kpi).join('')}</dl>
+    <div class="two">${pair('won', ['quotes_issued', 'Quotes issued'], ['applications', 'Typeform applications'], 'Applications and quotes', 'Typeform applications beside all quotes Jersey Mutual issued, from any source.')}
+    ${pair('premium', ['new_premium', 'New business premium'], ['premium_lost', 'Premium lost'], 'Premium won and lost', 'New business premium beside the premium of policies that did not renew.')}
+    ${trend('strike_rate', 'Strike rate', 'Share of quotes issued that were secured.')}${trend('retention', 'Retention rate', 'Share of invited policies that renewed.')}</div>
+    ${table(Object.keys(METRICS).filter(k => METRICS[k].group), 'Everything Jersey Mutual tracks', 'Rates change in percentage points and net figures by an amount.')}
+    <div class="two">${quoteSources()}</div>`;
 }
 
 function sameQuarter() {
@@ -127,13 +198,14 @@ function spend() {
   return `<section><h2>Media spend</h2><p class="sub">From Factory's media invoices, placed in the month each one covers.</p>${body}</section>`;
 }
 
-function detail() {
+const part = (x, k) => M.get(x, k).status === 'partial' ? `<small>${esc(M.get(x, k).note)}</small>` : '';
+function table(all, title, sub) {
   const cols = p.view === 'quarter' ? months(p).map(key => ({ view: 'month', key })) : [];
   const ly = lastYear(p), pr = shift(p, -1);
-  const keys = Object.keys(METRICS).filter(k => [p, ly, pr].some(x => M.get(x, k).value != null));
-  return `<section><h2>The figures</h2><p class="sub">Change is shown only between finished periods with complete data.</p><div class="scroll"><table>
+  const keys = all.filter(k => [p, ly, pr].some(x => M.get(x, k).value != null));
+  return `<section><h2>${title}</h2><p class="sub">${sub}</p><div class="scroll"><table>
     <thead><tr><th></th>${cols.map(c => `<th class="n hide-s">${shortMonth(c.key)}</th>`).join('')}<th class="n">${label(p, false)}</th><th class="n hide-s">${label(pr, false)}</th><th class="n">${label(ly, false)}</th><th class="n">On the year</th></tr></thead>
-    <tbody>${keys.map(k => `<tr><th scope="row">${METRICS[k].name}</th>${cols.map(c => `<td class="n hide-s">${show(c, k)}</td>`).join('')}<td class="n"><b>${show(p, k)}</b></td><td class="n hide-s">${show(pr, k)}</td><td class="n">${show(ly, k)}</td><td class="n">${pct(M.change(p, ly, k)) ?? '–'}</td></tr>`).join('')}</tbody></table></div></section>`;
+    <tbody>${keys.map((k, i) => `${METRICS[k].group && METRICS[k].group !== METRICS[keys[i - 1]]?.group ? `<tr class="group"><th colspan="${cols.length + 5}">${METRICS[k].group}</th></tr>` : ''}<tr><th scope="row">${METRICS[k].name}</th>${cols.map(c => `<td class="n hide-s">${show(c, k)}</td>`).join('')}<td class="n"><b>${show(p, k)}</b>${part(p, k)}</td><td class="n hide-s">${show(pr, k)}${part(pr, k)}</td><td class="n">${show(ly, k)}${part(ly, k)}</td><td class="n">${moved(k, M.change(p, ly, k)) ?? '–'}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
 
 function placements() {
@@ -166,13 +238,15 @@ function notes() {
     if (g.status === 'missing' && g.note && !seen.has(x.key)) { seen.add(x.key); out.push(`${METRICS[k].name}, ${label(x)}: ${g.note}. This is left blank and kept out of comparisons.`); }
   }
   for (const x of [p, lastYear(p), shift(p, -1)]) {
-    const t = M.monthlyTotal(x);
-    if (t != null) out.push(`${label(x)} applications: the quarterly report published ${num(M.get(x, 'applications').value)}, which is used here. The monthly form counts add up to ${num(t)}.`);
+    const t = M.reportedAs(x);
+    if (t != null) out.push(`${label(x)} applications: the quarterly report at the time said ${num(t)}. The count here is ${num(M.get(x, 'applications').value)}.`);
   }
   const src = M.get(p, 'applications').source;
   if (src) out.push(`Applications: ${src}.`);
   const a = M.get(p, 'ad_spend').source; if (a) out.push(`Google Ads: ${a}.`);
-  out.push(p.view === 'quarter' ? 'Quarterly applications use the figures published in the quarterly reports, back to 2018.' : 'Monthly applications count completed website forms with test entries removed, from May 2023. Before October 2023 the quarterly reports also counted applications from other routes.');
+  out.push('Typeform is the source of truth for applications, contact forms and callbacks. Test entries are removed.');
+  if (p.view === 'quarter') out.push('Quarters before July 2023 use the figures in the quarterly reports, because Typeform does not go back that far. Those reports also counted applications from other routes.');
+  out.push(...M.notesFor(p, SALES));
   for (const s of data.syncs.filter(s => s.source !== 'Old dashboard')) out.push(s.ok ? `${s.source} last updated ${new Date(s.ran_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Jersey' })}.` : `${s.source} could not be updated on the last attempt, so its recent months may be missing.`);
   return `<div class="notes"><h2>About these figures</h2><ul>${out.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
 }
@@ -188,7 +262,7 @@ function render() {
     <dl class="kpis">${KPIS.map(kpi).join('')}</dl>
     <div class="two">${trend('applications', 'Online applications', 'Completed application forms.')}${p.view === 'quarter' ? sameQuarter() : trend('conversion', 'Applications per 100 sessions', 'How often a visit ends in an application.')}
     ${trend('sessions', 'Website sessions', 'Visits recorded by Google Analytics.')}${trend('ad_spend', 'Google Ads spend', 'What Google charged, before any mark-up or tax.')}</div>
-    ${detail()}<div class="two">${channels()}${spend()}</div>${placements()}${p.view === 'quarter' ? financialYear() : ''}${notes()}`;
+    ${table(MARKETING, 'The figures', 'Change is shown only between finished periods with complete data.')}<div class="two">${channels()}${spend()}</div>${sales()}${placements()}${p.view === 'quarter' ? financialYear() : ''}${notes()}`;
 }
 
 function csv() {

@@ -17,14 +17,20 @@ database through the import endpoint; `seed*.json` is ignored by git.
 | `OLD_DASHBOARD_URL` | Optional. Its stored data is copied once into `legacy_snapshot` |
 | `TYPEFORM_PAT`, `GA4_*`, `GOOGLE_ADS_*` | Live sources, same names as the original dashboard |
 | `GOOGLE_ADS_DEVELOPER_TOKEN` | Sent to the Google Ads API when set |
+| `TYPEFORM_APPLICATION_FORMS` | Optional. Comma-separated application form ids, added together |
 | `TYPEFORM_CONTACT_FORM`, `TYPEFORM_CALLBACK_FORM` | Optional form ids, adds those enquiry routes |
 
 ## Data
 
-Live sources sync at start-up and every six hours, for months from `LIVE_FROM` (default
-2026-09-01). Earlier months are verified history. `metrics` keeps every source's value and the
-`monthly_report` view picks one: 0 known gap or manual correction, 1 verified report, 2 live API,
-3 fallback. Quarterly applications use the published quarterly reports where they exist.
+Live sources sync at start-up and every six hours. Typeform is the source of truth for
+applications, contact forms and callbacks, and all its history is recounted each time. GA4 and
+Google Ads refresh months from `LIVE_FROM` (default 2026-09-01); earlier months are verified
+history. `metrics` keeps every source's value and the `monthly_report` view picks one: 0 Typeform
+or known gap, 1 verified report, 2 live API, 3 fallback. Quarters add up their months. `published`
+whole-quarter figures are used only where the months are not held.
+
+Jersey Mutual's quotes, renewals and policy figures come from its Sales Activity reports and are
+imported by hand: `metrics` for the monthly variables, `quote_sources` for where quotes came from.
 
     curl -X POST "$URL/api/import" -H "Authorization: Bearer $IMPORT_TOKEN" \
       -H 'Content-Type: application/json' --data-binary @seed.json
