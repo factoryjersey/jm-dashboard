@@ -36,7 +36,7 @@ function kpi(metric) {
     const c = M.change(p, base, metric);
     return c == null ? '' : `<div class="c"><b class="${tone(metric, c)}">${pct(c)}</b> on ${esc(name)}</div>`;
   };
-  const under = g.status === 'missing' ? `<div class="c">${esc(g.note ?? 'Not recorded')}</div>`
+  const under = g.status === 'missing' ? `<div class="c">${esc(g.note ?? (metric === 'media_spend' ? 'No invoices loaded' : 'Not recorded'))}</div>`
     : g.status === 'progress' ? '<div class="c">So far, period still running</div>'
     : line(ly, label(ly, false)) + line(pr, label(pr, false)) || '<div class="c">Nothing earlier to compare</div>';
   return `<div class="kpi"><dt>${METRICS[metric].name}</dt><dd><div class="v">${show(p, metric)}</div>${under}</dd></div>`;
@@ -112,7 +112,7 @@ function channels() {
   if (ok) {
     const sum = {}; for (const c of inP) sum[c.channel] = (sum[c.channel] ?? 0) + c.sessions;
     const list = Object.entries(sum).sort((a, b) => b[1] - a[1]), tot = list.reduce((n, x) => n + x[1], 0);
-    body = meterTable(['Channel', 'Sessions', 'Share'], list.map(([k, v]) => [k, num(v), Math.round(v / tot * 100) + '%', v / list[0][1]]));
+    body = meterTable(['Channel', 'Sessions', 'Share'], list.map(([k, v]) => [k, num(v), v / tot < .005 ? 'Under 1%' : Math.round(v / tot * 100) + '%', v / list[0][1]]));
   }
   return `<section><h2>Where visitors came from</h2><p class="sub">Website sessions by channel, from Google Analytics.</p>${body}</section>`;
 }
