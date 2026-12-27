@@ -109,6 +109,17 @@ async function googleAds() {
   return `${rows.length} months`;
 }
 
+// Meta reports only the months in which ads ran.
+async function meta() {
+  const q = new URLSearchParams({ level: 'account', time_increment: 'monthly', fields: 'spend,impressions,inline_link_clicks', time_range: JSON.stringify({ since: LIVE_FROM, until: today() }), limit: '100' });
+  const { data } = await getJson(`https://graph.facebook.com/${env.META_API_VERSION || 'v26.0'}/act_${env.META_AD_ACCOUNT_ID.replace(/^act_/, '')}/insights?${q}`, { headers: { Authorization: `Bearer ${env.META_ACCESS_TOKEN}` } });
+  await tx(async c => {
+    for (const r of data) for (const [metric, value] of [['meta_spend', +(r.spend ?? 0)], ['meta_clicks', +(r.inline_link_clicks ?? 0)], ['meta_impressions', +(r.impressions ?? 0)]])
+      await upsertMetric(c, { month: `${r.date_start.slice(0, 7)}-01`, metric, value, source: 'Meta', rank: 2 });
+  });
+  return `${data.length} months`;
+}
+
 // The old dashboard's file is wiped whenever it redeploys, so keep its raw answers.
 // /api/stats only reads its stored data; the live endpoints are not called.
 async function legacy() {
@@ -127,6 +138,7 @@ const SOURCES = [
   ['Typeform', typeform, () => env.TYPEFORM_PAT],
   ['GA4', ga4, () => env.GA4_CLIENT_JSON],
   ['Google Ads', googleAds, () => env.GOOGLE_ADS_CLIENT_JSON],
+  ['Meta', meta, () => env.META_ACCESS_TOKEN && env.META_AD_ACCOUNT_ID],
 ];
 
 let running = null;

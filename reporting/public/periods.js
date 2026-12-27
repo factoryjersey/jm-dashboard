@@ -52,6 +52,10 @@ export const START = '2021-01-01';
 const BEFORE = addMonths(START, -12); // the year before, as a baseline
 // A period is offered once either of these is held for it.
 const ANCHORS = ['applications', 'quotes_issued'];
+// Invoiced alongside advertising, but paid for from other budgets.
+export const OUTSIDE_PLAN = ['CSR activity', 'Company notices'];
+// Where a platform's own figure stands in until a month is invoiced.
+const CHARGED = { 'Google Ads': 'ad_spend', 'Paid social & LinkedIn': 'meta_spend' };
 export const isDifference = metric => metric in WEIGHTED || NET.includes(metric);
 
 // Jersey Mutual's financial year starts in October, so its quarter numbers run one ahead.
@@ -270,5 +274,31 @@ export function model(data, now) {
     }
     return out;
   }
-  return { get, change, toDate, inYear, annual, digital, routesByYear, sinceStart, growth, yearly, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
+  // The latest advertising plan against what has been spent. Its lines are `annual` rows in section media_plan: the
+  // year's amount ('plan'), a monthly amount where there is one, and the month of the financial year it starts in.
+  function mediaPlan() {
+    const all = data.annual?.filter(a => a.section === 'media_plan') ?? [], fy = all.map(a => a.fy).sort().at(-1);
+    if (!fy) return null;
+    const start = `${fy.slice(0, 4)}-10-01`, year = Array.from({ length: 12 }, (_, i) => addMonths(start, i));
+    const rows = from => data.spend.filter(s => s.month >= from && s.month < addMonths(from, 12)), now = rows(start), last = rows(addMonths(start, -12));
+    const total = l => l.reduce((n, s) => n + s.amount, 0), of = (l, name) => total(l.filter(s => s.item === name));
+    const at = (line, kind) => all.find(a => a.fy === fy && a.line === line && a.kind === kind)?.value ?? null;
+    const inPlan = l => l.filter(s => !OUTSIDE_PLAN.includes(s.grp)).map(s => s.item);
+    const lines = [...new Set([...all.filter(a => a.fy === fy && a.kind === 'plan').map(a => a.line), ...inPlan(now), ...inPlan(last)])].map(name => {
+      const monthly = at(name, 'monthly'), first = at(name, 'first_month'), plan = at(name, 'plan') ?? 0;
+      const by = year.map((month, i) => {
+        const billed = now.filter(s => s.month === month && s.item === name), live = cell.get(`${month}|${CHARGED[name]}`)?.value;
+        return { month, budget: monthly != null && first != null && i + 1 >= first ? monthly : null, value: billed.length ? total(billed) : live ?? null, invoiced: billed.length > 0 };
+      });
+      const spent = by.reduce((n, m) => n + (m.value ?? 0), 0), done = by.filter(m => m.budget != null && m.month < thisMonth);
+      // Finished months only, so a month still running never looks underspent.
+      const pace = done.length ? { from: done[0].month, to: done.at(-1).month, spent: total(done.map(m => ({ amount: m.value ?? 0 }))), budget: total(done.map(m => ({ amount: m.budget }))) } : null;
+      return { name, plan, monthly, by, spent, left: plan - spent, pace, last: of(last, name) };
+    });
+    const other = [...new Set(now.filter(s => OUTSIDE_PLAN.includes(s.grp)).map(s => s.item))].map(name => ({ name, amount: of(now, name) }));
+    const plan = lines.reduce((n, l) => n + l.plan, 0), spent = lines.reduce((n, l) => n + l.spent, 0);
+    return { fy, lastFy: `${fy.slice(0, 4) - 1}/${fy.slice(2, 4)}`, months: year, lines, other, plan, spent, left: plan - spent, invoiced: [...new Set(now.map(s => s.month))].sort() };
+  }
+
+  return { get, change, mediaPlan, toDate, inYear, annual, digital, routesByYear, sinceStart, growth, yearly, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
 }

@@ -20,6 +20,9 @@ const METRICS = {
   ad_clicks: { name: 'Google Ads clicks', f: num, up: 'good' },
   ad_spend: { name: 'Google Ads spend', f: gbp },
   cpc: { name: 'Cost per click', f: gbp2, up: 'bad' },
+  meta_impressions: { name: 'Meta impressions', f: num },
+  meta_clicks: { name: 'Meta link clicks', f: num, up: 'good' },
+  meta_spend: { name: 'Meta spend', f: gbp },
   media_spend: { name: 'Media spend invoiced', f: gbp },
   enquiries: { name: 'Enquiries', f: num, up: 'good', group: 'New business' },
   quotes_issued: { name: 'Quotes issued', f: num, up: 'good', group: 'New business' },
@@ -317,7 +320,7 @@ function financialYear() {
   const tot = k => lines.reduce((n, l) => n + (at(fy, l, k) ?? 0), 0), has = lines.some(l => at(fy, l, 'actual') != null);
   const row = (l, b, a, c = '') => `<tr class="${c}"><th scope="row">${esc(l)}</th><td class="n">${gbp(b)}</td>${has ? `<td class="n">${gbp(a)}</td><td class="n">${gbp(Math.abs(b - a))} ${a > b ? 'over' : 'under'}</td>` : ''}</tr>`;
   const next = addMonths(`${start}-10-01`, 0).slice(0, 4);
-  return `<section><h2>Budget, financial year ${fy}</h2><p class="sub">October ${next} to September ${start + 1}. ${has ? 'Actuals are as stated in the Annual Review, drawn up in September 2026.' : 'Proposed in the Annual Review. No actuals are loaded yet.'}</p><table>
+  return `<section><h2>Budget, financial year ${fy}</h2><p class="sub">October ${next} to September ${start + 1}. ${has ? 'Actuals are as stated in the Annual Review, drawn up in September 2026.' : 'Proposed in the Annual Review.'}${M.mediaPlan()?.fy === fy ? ' <a href="#budget">Advertising against its budget so far</a>.' : ''}</p><table>
     <thead><tr><th>Line</th><th class="n">${has ? 'Budget' : 'Proposed'}</th>${has ? '<th class="n">Actual</th><th class="n">Difference</th>' : ''}</tr></thead>
     <tbody>${lines.map(l => row(l, at(fy, l, 'budget'), at(fy, l, 'actual'))).join('')}</tbody><tfoot>${row('Total', tot('budget'), tot('actual'))}</tfoot></table></section>`;
 }
@@ -417,16 +420,58 @@ function since() {
     ].map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
 }
 
+// This year's advertising plan, line by line, with the two monthly digital budgets followed month by month.
+function budget() {
+  const b = M.mediaPlan();
+  if (!b) return '<h1>Budget</h1><p class="lede">No advertising plan has been loaded yet.</p>';
+  const line = name => b.lines.find(l => l.name === name), google = line('Google Ads'), social = line('Paid social & LinkedIn');
+  const left = v => v < -.5 ? `${gbp(-v)} over` : gbp(v), run = x => x.from === x.to ? monthName(x.from).split(' ')[0] : addMonths(x.from, 1) === x.to ? `${shortMonth(x.from)} and ${shortMonth(x.to)}` : `${shortMonth(x.from)} to ${shortMonth(x.to)}`;
+  const starts = l => l.by.find(m => m.budget != null)?.month;
+  const card = (name, v, under) => `<div class="kpi"><dt>${name}</dt><dd><div class="v">${v}</div><div class="c">${under}</div></dd></div>`;
+  const pace = (l, name) => !l ? '' : card(name, l.spent || l.pace ? gbp(l.spent) : '–', l.pace
+    ? `${gbp(l.pace.spent)} in ${run(l.pace)}, <b>${gbp(Math.abs(l.pace.budget - l.pace.spent))} ${l.pace.spent > l.pace.budget ? 'over' : 'under'}</b> ${gbp(l.monthly)} a month` : `${gbp(l.monthly)} a month from ${monthName(starts(l)).split(' ')[0]}`);
+  const chart = (l, id, title, sub) => {
+    if (!l) return '';
+    const pts = l.by.map(m => ({ label: shortMonth(m.month), title: monthName(m.month), a: { value: m.value, f: gbp, name: 'Spent', status: m.month === M.thisMonth && !m.invoiced ? 'progress' : 'ok', note: m.month > M.thisMonth ? 'not started' : 'none' }, b: { value: m.budget, f: gbp, name: 'Budget', note: 'none' } }));
+    return `<section><h2>${title}</h2><p class="sub">${sub}</p>
+      <div class="legend"><span><i style="background:var(--prior)"></i>Budget</span><span><i style="background:var(--accent)"></i>Spent</span></div>${bars(id, pts, gbp)}</section>`;
+  };
+  const unused = social ? social.plan - social.monthly * social.by.filter(m => m.budget != null).length : 0;
+  const so = b.months.filter(m => m <= M.thisMonth), val = (k, m) => M.get({ view: 'month', key: m }, k).value;
+  const each = (l, k, m) => { const v = l?.by.find(x => x.month === m).value, c = val(k, m); return `<td class="n">${v == null ? '–' : gbp(v)}</td><td class="n">${c == null ? '–' : num(c)}</td><td class="n">${v && c ? gbp2(v / c) : '–'}</td>`; };
+  const rows = [...b.lines].sort((x, y) => (x.name === 'Contingency') - (y.name === 'Contingency') || y.plan - x.plan || y.last - x.last);
+  return `<h1>Advertising budget ${b.fy}</h1><p class="lede">${gbp(b.spent)} of the ${gbp(b.plan)} advertising plan has been spent since October ${b.fy.slice(0, 4)}, leaving ${gbp(b.left)}.</p>
+    <dl class="kpis four">${card('Plan for the year', gbp(b.plan), `October ${b.fy.slice(0, 4)} to September ${+b.fy.slice(0, 4) + 1}`)}${card('Spent so far', gbp(b.spent), `${(b.spent / b.plan * 100).toFixed(0)}% of the plan`)}${pace(google, 'Google Ads')}${pace(social, 'Meta and LinkedIn')}</dl>
+    <div class="two">${chart(google, 'b-google', 'Google Ads by month', google ? `${gbp(google.plan)} for the year, spread evenly at ${gbp(google.monthly)} a month.` : '')}
+    ${chart(social, 'b-social', 'Meta and LinkedIn by month', social ? `${gbp(social.monthly)} a month from ${monthName(starts(social))}.${unused > .5 ? ` That uses ${gbp(social.plan - unused)} of the ${gbp(social.plan)} planned and leaves ${gbp(unused)} from the months before it started.` : ''}` : '')}</div>
+    <section><h2>What the digital budget bought</h2><p class="sub">Clicks and cost per click for each platform, beside all online applications in the month.</p><div class="scroll"><table>
+      <thead><tr><th>Month</th><th class="n">Google Ads spent</th><th class="n">Clicks</th><th class="n">Per click</th><th class="n">Meta and LinkedIn spent</th><th class="n">Meta link clicks</th><th class="n">Per click</th><th class="n">Online applications</th></tr></thead>
+      <tbody>${so.map(m => `<tr><th scope="row">${monthName(m)}${m === M.thisMonth ? '<small>so far</small>' : ''}</th>${each(google, 'ad_clicks', m)}${each(social, 'meta_clicks', m)}<td class="n">${val('applications', m) == null ? '–' : num(val('applications', m))}</td></tr>`).join('')}</tbody></table></div></section>
+    <section><h2>Every line of the plan</h2><p class="sub">Net of GST. The bar shows how much of each line has been used.</p><div class="scroll"><table>
+      <thead><tr><th>Line</th><th class="meter hide-s"><span hidden>Used</span></th><th class="n hide-s">Spent in ${b.lastFy}</th><th class="n">Plan</th><th class="n">Spent</th><th class="n">Left</th></tr></thead>
+      <tbody>${rows.map(l => `<tr><th scope="row">${esc(l.name)}</th><td class="meter hide-s">${l.spent ? `<i style="width:${Math.min(100, l.plan ? l.spent / l.plan * 100 : 100).toFixed(1)}%"></i>` : ''}</td><td class="n hide-s">${l.last ? gbp(l.last) : '–'}</td><td class="n">${l.plan ? gbp(l.plan) : 'None'}</td><td class="n">${l.spent ? gbp(l.spent) : '–'}</td><td class="n">${l.plan || l.spent ? left(l.left) : '–'}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><th>Total</th><td class="hide-s"></td><td class="n hide-s">${gbp(b.lines.reduce((n, l) => n + l.last, 0))}</td><td class="n">${gbp(b.plan)}</td><td class="n">${gbp(b.spent)}</td><td class="n">${left(b.left)}</td></tr></tfoot></table></div></section>
+    ${b.other.length ? `<section><h2>Invoiced outside this plan</h2><p class="sub">On the same invoices, but community, sponsorship or company costs, so not counted above.</p><table><tbody>${b.other.map(o => `<tr><th scope="row">${esc(o.name)}</th><td class="n">${gbp(o.amount)}</td></tr>`).join('')}</tbody><tfoot><tr><th>Total</th><td class="n">${gbp(b.other.reduce((n, o) => n + o.amount, 0))}</td></tr></tfoot></table></section>` : ''}
+    <div class="notes"><h2>About these figures</h2><ul>${[
+      `The plan is the suggested ${b.fy} advertising plan, before GST.`,
+      b.invoiced.length ? `Invoices are loaded for ${monthRange(b.invoiced)}. Until a month is invoiced, Google Ads and Meta use what the platform itself charged. Other lines show nothing until they are invoiced.` : 'No invoices are loaded for this year yet.',
+      'Only lines with a monthly amount are followed month by month. The rest are booked in blocks, so they are set against the whole year.',
+      ...social ? ['Meta and LinkedIn share one line in the plan.'] : [],
+    ].map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
+}
+
 const hash = x => `${x.view}/${x.key.slice(0, x.view === 'year' ? 4 : 7)}`;
-let overview = false;
+// The pages that cover no single period, by their hash.
+const PAGES = { 'since-2021': ['Since January 2021', since], budget: ['Advertising budget', budget] };
+let overview = null;
 function render() {
-  document.querySelector('.pick').hidden = overview;
-  $('#since').setAttribute('aria-pressed', overview);
+  document.querySelector('.pick').hidden = !!overview;
+  document.querySelectorAll('[data-page]').forEach(b => b.setAttribute('aria-pressed', b.dataset.page === overview));
   if (overview) {
     document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', false));
-    document.title = 'Since January 2021 · Jersey Mutual marketing report';
-    history.replaceState(null, '', '#since');
-    $('#app').innerHTML = since();
+    document.title = `${PAGES[overview][0]} · Jersey Mutual marketing report`;
+    history.replaceState(null, '', `#${overview}`);
+    $('#app').innerHTML = PAGES[overview][1]();
     return;
   }
   const list = M.periods(p.view), i = list.findIndex(x => x.key === p.key);
@@ -464,20 +509,20 @@ function tip(e) {
 for (const ev of ['pointerover', 'pointerout', 'focusin', 'focusout']) $('#app').addEventListener(ev, tip);
 
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
-  if (overview) { overview = false; if (b.dataset.view === p.view) return render(); }
+  if (overview) { overview = null; if (b.dataset.view === p.view) return render(); }
   if (b.dataset.view === p.view) return;
   // Stay near the period being read; fall back to the latest finished one.
   const view = b.dataset.view, inside = M.periods(view).filter(x => months(p).includes(x.key)), done = inside.filter(x => !running(x));
   p = M.periods(view).find(x => x.key === startOf(view, p.key) && view !== 'month' && months(x).length > months(p).length) ?? done.at(-1) ?? inside.at(-1) ?? M.latest(view); render();
 });
-$('#since').onclick = () => { overview = true; render(); scrollTo(0, 0); };
+document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => { overview = b.dataset.page; render(); scrollTo(0, 0); });
 $('#period').onchange = e => { p = { view: p.view, key: e.target.value }; render(); };
 const step = n => { const l = M.periods(p.view), x = l[l.findIndex(q => q.key === p.key) + n]; if (x) { p = x; render(); } };
 $('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1);
 $('#print').onclick = () => print(); $('#csv').onclick = csv;
 
 function fromHash() {
-  overview = /^#since/.test(location.hash);
+  overview = Object.keys(PAGES).find(k => location.hash === `#${k}`) ?? (/^#since/.test(location.hash) ? 'since-2021' : null);
   const [, view, ym] = /^#(month|quarter|year)\/(\d{4}(?:-\d{2})?)$/.exec(location.hash) ?? [];
   return M.periods(view ?? 'month').find(x => x.key === `${ym}-01-01`.slice(0, 10)) ?? M.latest(view ?? 'month');
 }

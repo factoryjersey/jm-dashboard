@@ -19,6 +19,7 @@ database through the import endpoint; `seed*.json` is ignored by git.
 | `OLD_DASHBOARD_URL` | Optional. Its stored data is copied once into `legacy_snapshot` |
 | `TYPEFORM_PAT`, `GA4_*`, `GOOGLE_ADS_*` | Live sources, same names as the original dashboard |
 | `GOOGLE_ADS_DEVELOPER_TOKEN` | Sent to the Google Ads API when set |
+| `META_ACCESS_TOKEN`, `META_AD_ACCOUNT_ID` | Optional. Read-only access to one Meta ad account, for monthly spend, impressions and link clicks. `META_API_VERSION` defaults to v26.0 |
 | `TYPEFORM_APPLICATION_FORMS` | Optional. Comma-separated application form ids, added together |
 | `TYPEFORM_CONTACT_FORM`, `TYPEFORM_CALLBACK_FORM` | Optional form ids, adds those enquiry routes |
 
@@ -63,3 +64,11 @@ On the "Since 2021" view, "Year by year" shows a calendar year only when no mont
 its figure so far, marked YTD, and any other gap shows n/a. "Digital enquiries" uses Typeform for every month it
 covers and `digital_enquiries`, the figure in each monthly report, before that. A note starting "Minimum" marks a month
 that counted only enquiries that led to a quote. The split by route is kept only for the years it was tracked.
+
+## Budget
+
+"Budget" sets the latest advertising plan against spend. The plan is `annual` rows in section `media_plan`: `plan` is a
+line's amount for the financial year, `monthly` its monthly amount if it has one, and `first_month` the month of the
+financial year (October is 1) that amount starts. Line names match `spend_items.item`. Spend comes from invoices. Until a
+month is invoiced, Google Ads and Meta use the platform's own figure. Items in the groups `CSR activity` and
+`Company notices` are listed apart, because other budgets pay for them.

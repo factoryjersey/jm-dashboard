@@ -169,3 +169,20 @@ test('a year uses the longest source breakdown and leaves out any that overlap i
   assert.equal(x.quoteSources({ view: 'year', key: '2024-01-01' }).quotes, 53);
   assert.equal(x.quoteSources(M('2024-04')).quotes, 9);
 });
+
+test('the plan counts invoices, uses the platform until a month is invoiced, and leaves other budgets out', () => {
+  const plan = (line, kind, value) => ({ fy: '2030/31', section: 'media_plan', line, kind, value }), s = (month, item, amount, grp = 'Digital') => ({ month: month + '-01', item, grp, amount });
+  const d = { ...base, metrics: [m('2030-10', 'ad_spend', 91), m('2030-11', 'ad_spend', 80), m('2030-12', 'ad_spend', 30)],
+    spend: [s('2030-10', 'Google Ads', 90), s('2030-10', 'Banners', 700, 'CSR activity'), s('2030-10', 'Extra', 10, 'Outdoor'), s('2029-12', 'Google Ads', 50)],
+    annual: [plan('Google Ads', 'plan', 1200), plan('Google Ads', 'monthly', 100), plan('Google Ads', 'first_month', 1), plan('Paid social & LinkedIn', 'plan', 600), plan('Paid social & LinkedIn', 'monthly', 50), plan('Paid social & LinkedIn', 'first_month', 4)] };
+  const b = model(d, '2030-12-20').mediaPlan(), [google, social, extra] = b.lines;
+  assert.equal(google.spent, 200);
+  assert.deepEqual([google.pace.spent, google.pace.budget, google.pace.to], [170, 200, '2030-11-01']);
+  assert.equal(google.last, 50);
+  assert.equal(social.pace, null);
+  assert.equal(social.by.find(x => x.budget != null).month, '2031-01-01');
+  assert.deepEqual([extra.name, extra.plan, extra.left], ['Extra', 0, -10]);
+  assert.deepEqual(b.other, [{ name: 'Banners', amount: 700 }]);
+  assert.deepEqual([b.plan, b.spent, b.lastFy], [1800, 210, '2029/30']);
+  assert.equal(model(base, '2030-12-20').mediaPlan(), null);
+});
