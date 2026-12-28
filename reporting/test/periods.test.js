@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { model, label, shift, lastYear, addMonths, fillZeros, jmQuarter } from '../public/periods.js';
+import { model, label, shift, lastYear, addMonths, fillZeros, jmQuarter, siteRows } from '../public/periods.js';
 
 const m = (month, metric, value, note) => ({ month: month + '-01', metric, value, source: 't', note });
 const base = { metrics: [], published: [], spend: [] };
@@ -185,4 +185,18 @@ test('the plan counts invoices, uses the platform until a month is invoiced, and
   assert.deepEqual(b.other, [{ name: 'Banners', amount: 700 }]);
   assert.deepEqual([b.plan, b.spent, b.lastFy], [1800, 210, '2029/30']);
   assert.equal(model(base, '2030-12-20').mediaPlan(), null);
+});
+
+test('the website\'s own forms add to Typeform, by form and by ad, and a split that does not add up is refused', () => {
+  const ad = (source, formId, completed, unfinished) => ({ source, campaign: source === 'none' ? 'none' : 'spring', ad: source === 'none' ? 'none' : 'dog', formId, completed, unfinished });
+  const row = { month: '2030-01', form: 'applications', completed: 4, unfinished: 2, byForm: [{ id: 'short', name: 'Short form' }, { id: 'long', name: 'Long form' }], byAd: [ad('none', 'short', 2, 0), ad('facebook', 'short', 1, 1), ad('none', 'long', 1, 1)] };
+  const empty = { month: '2030-02', form: 'contacts', completed: 0, unfinished: 0, byForm: [], byAd: [] };
+  const x = model({ ...base, metrics: [m('2030-01', 'applications', 10)], siteForms: siteRows([row, empty]) }, '2030-02-20');
+  const g = x.get(M('2030-01'), 'applications');
+  assert.deepEqual([g.value, g.source], [14, 't, Website forms']);
+  const f = x.forms(M('2030-01'));
+  assert.deepEqual(f.forms.map(r => [r.name, r.completed, r.unfinished, r.rate]), [['Short form', 3, 1, 75], ['Long form', 1, 1, 50]]);
+  assert.deepEqual(f.ads.map(r => [r.ad, r.completed]), [['dog', 1]]);
+  assert.deepEqual(x.forms(M('2030-02')).forms, []);
+  assert.throws(() => siteRows([{ ...row, completed: 5 }]), /does not add up/);
 });

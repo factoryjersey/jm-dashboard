@@ -20,6 +20,7 @@ database through the import endpoint; `seed*.json` is ignored by git.
 | `TYPEFORM_PAT`, `GA4_*`, `GOOGLE_ADS_*` | Live sources, same names as the original dashboard |
 | `GOOGLE_ADS_DEVELOPER_TOKEN` | Sent to the Google Ads API when set |
 | `META_ACCESS_TOKEN`, `META_AD_ACCOUNT_ID` | Optional. Read-only access to one Meta ad account, for monthly spend, impressions and link clicks. `META_API_VERSION` defaults to v26.0 |
+| `SITE_ENQUIRIES_URL`, `SITE_ENQUIRIES_TOKEN` | Optional. The website's `/api/enquiries/counts` address and its bearer token. Both are needed to count the website's own forms |
 | `TYPEFORM_APPLICATION_FORMS` | Optional. Comma-separated application form ids, added together |
 | `TYPEFORM_CONTACT_FORM`, `TYPEFORM_CALLBACK_FORM` | Optional form ids, adds those enquiry routes |
 
@@ -32,6 +33,9 @@ history. `metrics` keeps every source's value and the `monthly_report` view pick
 or known gap, 1 verified report, 2 live API, 3 fallback. Quarters add up their months. `published`
 whole-quarter figures are used only where the months are not held. Published
 applications from before the online form are ignored, because those reports counted every quote.
+
+The website's own forms run beside Typeform. Their monthly totals are kept in `site_forms`, by form and by ad, and are
+added to Typeform's counts on the page. If the website cannot be reached, or its split does not add up, the last figures stay.
 
 Jersey Mutual's quotes, renewals and policy figures come from its Sales Activity reports and are
 imported by hand: `metrics` for the monthly variables, `quote_sources` for where quotes came from.

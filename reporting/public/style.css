@@ -74,6 +74,7 @@ tr.sum > * { border-bottom: 2px solid var(--ink); }
 tr.group th { font-weight: 600; font-size: 14px; color: var(--ink-2); padding-top: 22px; }
 td b.good { color: var(--good); } td b.bad { color: var(--bad); }
 .na { color: var(--ink-2); }
+tbody th small { overflow-wrap: anywhere; }
 td small, th small { display: block; font-size: 13px; color: var(--ink-2); }
 .notes { border-top: 1px solid var(--line); padding: 24px 0 64px; color: var(--ink-2); font-size: 14px; }
 .notes h2 { color: var(--ink); font-size: 16px; }

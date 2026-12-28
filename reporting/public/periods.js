@@ -64,12 +64,33 @@ export const jmQuarter = key => {
   return `Q${q % 4 + 1} ${start}/${String(start + 1).slice(2)}`;
 };
 
+// The website's monthly counts as one row per form and ad. Each month's split must add up to its own total.
+const SITE_METRICS = ['applications', 'contacts', 'callbacks'];
+export function siteRows(list) {
+  const out = [];
+  for (const m of list) {
+    if (!SITE_METRICS.includes(m.form)) throw new Error(`Unknown form type "${m.form}"`);
+    for (const k of ['completed', 'unfinished'])
+      if (m.byAd.reduce((n, a) => n + a[k], 0) !== m[k]) throw new Error(`${m.month} ${m.form}: the split does not add up to ${m[k]} ${k}`);
+    for (const a of m.byAd) if (a.completed || a.unfinished)
+      out.push({ month: `${m.month}-01`, metric: m.form, form_id: a.formId, name: m.byForm.find(f => f.id === a.formId)?.name ?? a.formId, source: a.source, campaign: a.campaign, ad: a.ad, completed: a.completed, unfinished: a.unfinished });
+  }
+  return out;
+}
+const sources = list => [...new Set(list.filter(Boolean).flatMap(s => s.split(', ')))].join(', ');
+
 export function model(data, now) {
   const thisMonth = now.slice(0, 7) + '-01';
   const cell = new Map(data.metrics.map(m => [`${m.month}|${m.metric}`, m]));
   for (const s of data.spend) {
     const k = `${s.month}|media_spend`, c = cell.get(k);
     cell.set(k, { month: s.month, metric: 'media_spend', value: (c?.value ?? 0) + s.amount, source: 'Factory media invoices' });
+  }
+  // Forms sent through the website itself add to Typeform's count.
+  const site = data.siteForms ?? [];
+  for (const s of site) if (s.completed) {
+    const k = `${s.month}|${s.metric}`, c = cell.get(k);
+    cell.set(k, { month: s.month, metric: s.metric, value: (c?.value ?? 0) + s.completed, source: sources([c?.source, 'Website forms']), note: c?.note });
   }
   const published = new Map(data.published.map(p => [`${p.year}|${p.quarter}|${p.metric}`, p]));
   // Quarterly reports from before the online form counted every quote as an application. Those
@@ -93,7 +114,7 @@ export function model(data, now) {
     if (READINGS.includes(metric)) return have.length ? { value: have.at(-1).value, status: 'ok', source: have.at(-1).source, note: have.at(-1).note } : { value: null, status: 'missing' };
     const weight = c => by ? cell.get(`${c.month}|${by}`).value : 1;
     const sum = have.reduce((n, c) => n + c.value * weight(c), 0) / (by ? have.reduce((n, c) => n + weight(c), 0) : 1);
-    const source = [...new Set(have.map(c => c.source))].join(', ');
+    const source = sources(have.map(c => c.source));
     const running = ms.includes(thisMonth);
     if (have.length === ms.length) return { value: sum, status: running ? 'progress' : 'ok', source };
     // The current quarter shows its total so far, but only if no finished month is missing.
@@ -120,7 +141,7 @@ export function model(data, now) {
   function year(p, metric) {
     const running = p.key.slice(0, 4) === thisMonth.slice(0, 4), ms = months(p).filter(m => m <= thisMonth), have = ms.filter(m => has(m, metric)), to = have.at(-1);
     if (!have.length) return { value: null, status: 'missing' };
-    const source = [...new Set(have.map(m => inYear(m, metric).source).filter(Boolean))].join(', ');
+    const source = sources(have.map(m => inYear(m, metric).source));
     if (READINGS.includes(metric)) return { value: together([to], metric), status: 'ok', source, note: `At the start of ${label({ view: 'month', key: to }).split(' ')[0]}`, to };
     if (have.length === ms.length || running && have.length === ms.indexOf(to) + 1) return { value: together(have, metric), status: running ? 'progress' : 'ok', source, to, min: have.some(m => inYear(m, metric).min) };
     const gone = ms.filter(m => m < thisMonth && !have.includes(m));
@@ -274,6 +295,16 @@ export function model(data, now) {
     }
     return out;
   }
+  // How many people finished each of the website's own forms in a period, and which ads led to one.
+  function forms(p) {
+    const rows = site.filter(s => months(p).includes(s.month)), group = (list, key) => {
+      const by = new Map();
+      for (const r of list) { const k = key(r), x = by.get(k) ?? { ...r, completed: 0, unfinished: 0 }; x.completed += r.completed; x.unfinished += r.unfinished; by.set(k, x); }
+      return [...by.values()].map(x => ({ ...x, rate: x.completed / (x.completed + x.unfinished) * 100 })).sort((a, b) => b.completed - a.completed || b.unfinished - a.unfinished);
+    };
+    return { forms: group(rows, r => r.form_id), ads: group(rows.filter(r => r.source !== 'none'), r => `${r.source}|${r.campaign}|${r.ad}`) };
+  }
+
   // The latest advertising plan against what has been spent. Its lines are `annual` rows in section media_plan: the
   // year's amount ('plan'), a monthly amount where there is one, and the month of the financial year it starts in.
   function mediaPlan() {
@@ -300,5 +331,5 @@ export function model(data, now) {
     return { fy, lastFy: `${fy.slice(0, 4) - 1}/${fy.slice(2, 4)}`, months: year, lines, other, plan, spent, left: plan - spent, invoiced: [...new Set(now.map(s => s.month))].sort() };
   }
 
-  return { get, change, mediaPlan, toDate, inYear, annual, digital, routesByYear, sinceStart, growth, yearly, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
+  return { get, change, mediaPlan, forms, toDate, inYear, annual, digital, routesByYear, sinceStart, growth, yearly, quoteSources, periods, latest, latestSales, notesFor, reportedAs, thisMonth };
 }

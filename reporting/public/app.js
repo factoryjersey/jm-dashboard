@@ -198,7 +198,7 @@ function quoteSources() {
   const took = q.taken != null, web = q.rows.find(r => /website/i.test(r.source))?.quotes, max = q.rows[0].quotes, out = [];
   if (q.issued != null && q.issued !== q.quotes) out.push(`This breakdown adds up to ${num(q.quotes)} quotes. Jersey Mutual reported ${num(q.issued)} issued in the same months.`);
   const forms = q.months.map(key => M.get({ view: 'month', key }, 'applications').value);
-  if (web != null && forms.every(v => v != null)) out.push(`Typeform received ${num(forms.reduce((n, v) => n + v, 0))} applications in the same time. Jersey Mutual logged ${num(web)} quotes from its website. An application does not always become a quote.`);
+  if (web != null && forms.every(v => v != null)) out.push(`The website's forms received ${num(forms.reduce((n, v) => n + v, 0))} applications in the same time. Jersey Mutual logged ${num(web)} quotes from its website. An application does not always become a quote.`);
   return `<section><h2>Where quotes came from</h2><p class="sub">${q.spans ? `Only one breakdown covers this time. It is for ${monthRange(q.months)} as a whole` : monthRange(q.months)}, as logged by Jersey Mutual.</p>
     ${meterTable(['Source', 'Quotes', 'Share', ...took ? ['Taken up'] : []], q.rows.map(r => [r.source, num(r.quotes), share(r.quotes, q.quotes), ...took ? [num(r.taken)] : [], r.quotes / max]))}${out.map(t => `<p class="after">${t}</p>`).join('')}</section>`;
 }
@@ -213,7 +213,7 @@ function routes() {
     `<tfoot><tr><th>Total</th><td></td><td class="n">${num(total.value)}</td><td></td><td class="n">${before('route_total')}</td><td class="n">${averaged('route_total')}</td></tr></tfoot>`);
   return `<div><h2 class="part">Enquiries in the monthly reports</h2><p class="lede small">Factory's monthly campaign reports split enquiries by route until January 2024. They counted quotes, so digital means a quote that came from the website, Google or social media, not a completed online form.</p></div>
     <div class="two"><section><h2>How enquiries came in</h2><p class="sub">${label(p)}${total.status === 'partial' ? `, ${total.note}` : ''}.</p>${split}</section>
-    ${pair('routes', ['route_digital', 'Digital enquiries, monthly reports'], ['applications', 'Typeform applications'], 'Digital enquiries and online applications', 'Typeform counts every completed form from May 2023. Not every form became a quote.')}</div>`;
+    ${pair('routes', ['route_digital', 'Digital enquiries, monthly reports'], ['applications', 'Online applications'], 'Digital enquiries and online applications', 'Typeform counts every completed form from May 2023. Not every form became a quote.')}</div>`;
 }
 
 function sales() {
@@ -226,7 +226,7 @@ function sales() {
   if (!SALES.some(some)) return `<div>${head}<p class="lede small">${p.key > last.key
     ? `Jersey Mutual has not sent figures for ${label(p)} yet. The latest are for <a href="#${hash(last)}">${label(last)}</a>.` : `Jersey Mutual sent no figures for ${label(p)}.`}</p></div>`;
   const quotes = some('applications')
-    ? pair('won', ['quotes_issued', 'Quotes issued'], ['applications', 'Typeform applications'], 'Applications and quotes', 'Typeform applications beside all quotes Jersey Mutual issued, from any source.')
+    ? pair('won', ['quotes_issued', 'Quotes issued'], ['applications', 'Online applications'], 'Applications and quotes', 'Online applications beside all quotes Jersey Mutual issued, from any source.')
     : trend('quotes_issued', 'Quotes issued', 'All quotes Jersey Mutual issued, from any source.');
   const premium = full ? pair('premium', ['new_premium', 'New business premium'], ['premium_lost', 'Premium lost'], 'Premium won and lost', 'New business premium beside the premium of policies that did not renew.')
     : trend('quoted_premium', 'Premium quoted', 'Total premium of the quotes issued, whether or not they were taken up.');
@@ -266,6 +266,18 @@ function channels() {
 const share = (v, tot) => v && v / tot < .005 ? 'Under 1%' : Math.round(v / tot * 100) + '%';
 const meterTable = (head, rows, foot = '') => `<table><thead><tr><th>${head[0]}</th><th class="meter"><span hidden>Bar</span></th>${head.slice(1).map(h => `<th class="n">${h}</th>`).join('')}</tr></thead>
   <tbody>${rows.map(r => `<tr><th scope="row">${esc(r[0])}</th><td class="meter"><i style="width:${(r.at(-1) * 100).toFixed(1)}%"></i></td>${r.slice(1, -1).map(x => `<td class="n">${x}</td>`).join('')}</tr>`).join('')}</tbody>${foot}</table>`;
+
+// The website's own forms, once any has been used in the period.
+function siteForms() {
+  const { forms, ads } = M.forms(p);
+  if (!forms.length) return '';
+  const cells = r => `<td class="n">${num(r.completed)}</td><td class="n">${num(r.unfinished)}</td><td class="n">${rate(r.rate)}</td>`;
+  const head = '<th class="n">Finished</th><th class="n">Unfinished</th><th class="n">Finish rate</th>', none = s => s === 'none' ? 'Not tagged' : s === 'other' ? 'Other' : s;
+  return `<div class="two"><section><h2>How many people finish each form</h2><p class="sub">The website's own forms. Unfinished means someone gave contact details but did not send the form.</p><table>
+    <thead><tr><th>Form</th>${head}</tr></thead><tbody>${forms.map(f => `<tr><th scope="row">${esc(f.name)}</th>${cells(f)}</tr>`).join('')}</tbody></table></section>
+    ${ads.length ? `<section><h2>Forms that came from ads and links</h2><p class="sub">Entries that arrived through a tagged link. They are already in the totals above.</p><table>
+    <thead><tr><th>Ad</th>${head}</tr></thead><tbody>${ads.map(a => `<tr><th scope="row">${esc(none(a.ad))}<small>${esc(none(a.source))}, ${esc(none(a.campaign))}</small></th>${cells(a)}</tr>`).join('')}</tbody></table></section>` : ''}</div>`;
+}
 
 function spend() {
   const sum = {}; for (const s of data.spend) if (months(p).includes(s.month)) sum[s.item] = (sum[s.item] ?? 0) + s.amount;
@@ -344,6 +356,7 @@ function notes() {
   if (src) out.push(`Applications: ${src}.`);
   const a = M.get(p, 'ad_spend').source; if (a) out.push(`Google Ads: ${a}.`);
   out.push('Typeform is the source of truth for applications, contact forms and callbacks. Test entries are removed.');
+  if (data.siteForms?.length) out.push(`The website's own forms are added to Typeform's counts from ${monthName(data.siteForms[0].month)}. No entry is in both. Callback requests made on Meta's own form are not included.`);
   if (p.view === 'quarter' && p.key < '2024-10-01') out.push('The online form started in May 2023. Quarterly reports up to Q3 2023 counted every quote Jersey Mutual issued as an application, so those figures are shown here as quotes issued.');
   if (months(p).at(-1) >= NEW_SYSTEM && (isYear() && p.key < NEW_SYSTEM || lastYear(p).key < NEW_SYSTEM || M.sinceStart(p, 'quotes_issued')?.from.key < NEW_SYSTEM) && (isYear() || M.get(p, 'quotes_issued').value != null)) out.push('Jersey Mutual moved to a new system in March 2024. Its quote figures before then come from a log kept by hand, so compare across that change with care.');
   out.push(...M.notesFor(p, [...SALES, ...ROUTES]));
@@ -484,7 +497,7 @@ function render() {
   const marketing = !MARKETING.some(k => M.get(p, k).value != null) ? '' : `<dl class="kpis">${KPIS.map(kpi).join('')}</dl>
     <div class="two">${trend('applications', nameOf('applications'), isYear() && p.key < '2023' ? 'Enquiries through the website, Google and social media.' : 'Completed application forms.')}${isYear() ? everyYear('applications', 'Digital enquiries each year', 'Total for each calendar year. Years before 2024 are a minimum.') : p.view === 'quarter' ? sameQuarter() : trend('conversion', 'Applications per 100 sessions', 'How often a visit ends in an application.')}
     ${trend('sessions', 'Website sessions', 'Visits recorded by Google Analytics.')}${trend('ad_spend', 'Google Ads spend', 'What Google charged, before any mark-up or tax.')}</div>
-    ${table(MARKETING, 'The figures', isYear() ? `Change compares ${running(p) ? 'finished months with the same months of last year' : 'whole years with complete data'}.` : 'Change is shown only between finished periods with complete data.')}<div class="two">${channels()}${spend()}</div>`;
+    ${table(MARKETING, 'The figures', isYear() ? `Change compares ${running(p) ? 'finished months with the same months of last year' : 'whole years with complete data'}.` : 'Change is shown only between finished periods with complete data.')}${siteForms()}<div class="two">${channels()}${spend()}</div>`;
   $('#app').innerHTML = `<h1>${label(p)}${isYear() && running(p) ? ' to date' : ''}</h1><p class="lede">${esc(lede())}</p>${marketing}${routes()}${sales()}${placements()}${p.view === 'month' ? '' : financialYear()}${notes()}`;
 }
 

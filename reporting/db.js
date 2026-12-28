@@ -37,6 +37,10 @@ CREATE TABLE IF NOT EXISTS quote_sources (
   PRIMARY KEY (first_month, last_month, source));
 -- How many of those quotes became policies, where Jersey Mutual said.
 ALTER TABLE quote_sources ADD COLUMN IF NOT EXISTS taken_up int;
+-- Entries through the website's own forms: totals only, by form and by the ad that led there.
+CREATE TABLE IF NOT EXISTS site_forms (
+  month date NOT NULL, metric text NOT NULL, form_id text NOT NULL, name text NOT NULL, source text NOT NULL, campaign text NOT NULL, ad text NOT NULL,
+  completed int NOT NULL, unfinished int NOT NULL, PRIMARY KEY (month, metric, form_id, source, campaign, ad));
 CREATE TABLE IF NOT EXISTS login_codes (
   email text PRIMARY KEY, hash text NOT NULL, expires_at timestamptz NOT NULL, tries int NOT NULL DEFAULT 0,
   sent_at timestamptz NOT NULL DEFAULT now(), sends int NOT NULL DEFAULT 1, hour_from timestamptz NOT NULL DEFAULT now());
@@ -97,7 +101,7 @@ export function importData(d) {
 
 export async function reportData() {
   const q = async s => (await pool.query(s)).rows;
-  const [metrics, published, spend, placements, annual, channels, quoteSources, syncs] = await Promise.all([
+  const [metrics, published, spend, placements, annual, channels, quoteSources, siteForms, syncs] = await Promise.all([
     q('SELECT month, metric, value, source, note FROM monthly_report ORDER BY month'),
     q('SELECT year, quarter, metric, value, source FROM published'),
     q('SELECT month, item, grp, sum(amount) AS amount FROM spend_items GROUP BY 1,2,3 ORDER BY 1'),
@@ -105,7 +109,8 @@ export async function reportData() {
     q('SELECT fy, section, line, kind, value, source FROM annual'),
     q('SELECT month, channel, sessions FROM channels ORDER BY month'),
     q('SELECT first_month, last_month, source, quotes, taken_up FROM quote_sources ORDER BY quotes DESC'),
+    q('SELECT month, metric, form_id, name, source, campaign, ad, completed, unfinished FROM site_forms ORDER BY month'),
     q('SELECT DISTINCT ON (source) source, ok, ran_at FROM sync_runs ORDER BY source, ran_at DESC'),
   ]);
-  return { metrics, published, spend, placements, annual, channels, quoteSources, syncs };
+  return { metrics, published, spend, placements, annual, channels, quoteSources, siteForms, syncs };
 }

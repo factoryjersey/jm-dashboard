@@ -2,7 +2,7 @@
 // stored data once. Each source is independent: one failing never blocks the others.
 import { OAuth2Client } from 'google-auth-library';
 import { pool, tx, upsertMetric } from './db.js';
-import { fillZeros } from './public/periods.js';
+import { fillZeros, siteRows } from './public/periods.js';
 
 const env = process.env;
 const LIVE_FROM = env.LIVE_FROM || '2026-09-01'; // earlier months are verified history
@@ -120,6 +120,19 @@ async function meta() {
   return `${data.length} months`;
 }
 
+// The website's own forms, which run beside Typeform and are added to it. The site keeps monthly totals and sends no
+// personal data. If a request fails nothing is written, so the last figures stay.
+async function siteForms() {
+  const to = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Jersey' }).format(new Date());
+  const { months } = await getJson(`${env.SITE_ENQUIRIES_URL}?${new URLSearchParams({ from: LIVE_FROM, to })}`, { headers: { Authorization: `Bearer ${env.SITE_ENQUIRIES_TOKEN}` } });
+  const rows = siteRows(months);
+  await tx(async c => {
+    await c.query('DELETE FROM site_forms WHERE month >= $1', [LIVE_FROM]);
+    for (const r of rows) await c.query('INSERT INTO site_forms VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [r.month, r.metric, r.form_id, r.name, r.source, r.campaign, r.ad, r.completed, r.unfinished]);
+  });
+  return `${rows.reduce((n, r) => n + r.completed, 0)} completed, ${rows.reduce((n, r) => n + r.unfinished, 0)} unfinished`;
+}
+
 // The old dashboard's file is wiped whenever it redeploys, so keep its raw answers.
 // /api/stats only reads its stored data; the live endpoints are not called.
 async function legacy() {
@@ -136,6 +149,7 @@ async function legacy() {
 const SOURCES = [
   ['Old dashboard', legacy, () => env.OLD_DASHBOARD_URL],
   ['Typeform', typeform, () => env.TYPEFORM_PAT],
+  ['Website forms', siteForms, () => env.SITE_ENQUIRIES_URL && env.SITE_ENQUIRIES_TOKEN],
   ['GA4', ga4, () => env.GA4_CLIENT_JSON],
   ['Google Ads', googleAds, () => env.GOOGLE_ADS_CLIENT_JSON],
   ['Meta', meta, () => env.META_ACCESS_TOKEN && env.META_AD_ACCOUNT_ID],
