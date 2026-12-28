@@ -29,6 +29,13 @@ export function fillZeros(counts, until) {
   return out;
 }
 
+// A month's total stands even if Typeform later holds fewer entries, because old ones are deleted for privacy.
+export function keepHighest(held, counted) {
+  const out = { ...counted };
+  for (const [k, v] of Object.entries(held)) out[k] = Math.max(v, counted[k] ?? 0);
+  return out;
+}
+
 export const RATIOS = {
   conversion: { top: 'applications', bottom: 'sessions', scale: 100 },
   cpc: { top: 'ad_spend', bottom: 'ad_clicks', scale: 1 },
@@ -65,11 +72,11 @@ export const jmQuarter = key => {
 };
 
 // The website's monthly counts as one row per form and ad. Each month's split must add up to its own total.
+// Only these kinds are enquiries. Others, such as members going paperless, are listed by form and join no total.
 const SITE_METRICS = ['applications', 'contacts', 'callbacks'];
 export function siteRows(list) {
   const out = [];
   for (const m of list) {
-    if (!SITE_METRICS.includes(m.form)) throw new Error(`Unknown form type "${m.form}"`);
     for (const k of ['completed', 'unfinished'])
       if (m.byAd.reduce((n, a) => n + a[k], 0) !== m[k]) throw new Error(`${m.month} ${m.form}: the split does not add up to ${m[k]} ${k}`);
     for (const a of m.byAd) if (a.completed || a.unfinished)
@@ -88,10 +95,13 @@ export function model(data, now) {
   }
   // Forms sent through the website itself add to Typeform's count.
   const site = data.siteForms ?? [];
-  for (const s of site) if (s.completed) {
+  for (const s of site) if (s.completed && SITE_METRICS.includes(s.metric)) {
     const k = `${s.month}|${s.metric}`, c = cell.get(k);
     cell.set(k, { month: s.month, metric: s.metric, value: (c?.value ?? 0) + s.completed, source: sources([c?.source, 'Website forms']), note: c?.note });
   }
+  // Once Typeform has closed, a month the website covered with no entries is a zero, not a gap.
+  if (site.length) for (const metric of SITE_METRICS) for (let k = site[0].month; k <= site.at(-1).month; k = addMonths(k, 1))
+    if (!cell.has(`${k}|${metric}`)) cell.set(`${k}|${metric}`, { month: k, metric, value: 0, source: 'Website forms' });
   const published = new Map(data.published.map(p => [`${p.year}|${p.quarter}|${p.metric}`, p]));
   // Quarterly reports from before the online form counted every quote as an application. Those
   // figures are held as quotes issued, so they are never shown as online applications.
@@ -302,7 +312,7 @@ export function model(data, now) {
       for (const r of list) { const k = key(r), x = by.get(k) ?? { ...r, completed: 0, unfinished: 0 }; x.completed += r.completed; x.unfinished += r.unfinished; by.set(k, x); }
       return [...by.values()].map(x => ({ ...x, rate: x.completed / (x.completed + x.unfinished) * 100 })).sort((a, b) => b.completed - a.completed || b.unfinished - a.unfinished);
     };
-    return { forms: group(rows, r => r.form_id), ads: group(rows.filter(r => r.source !== 'none'), r => `${r.source}|${r.campaign}|${r.ad}`) };
+    return { forms: group(rows, r => r.form_id), ads: group(rows.filter(r => r.source !== 'none' && SITE_METRICS.includes(r.metric)), r => `${r.source}|${r.campaign}|${r.ad}`) };
   }
 
   // The latest advertising plan against what has been spent. Its lines are `annual` rows in section media_plan: the

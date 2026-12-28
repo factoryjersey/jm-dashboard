@@ -46,6 +46,15 @@ campaign reports up to January 2024. They count quotes, so they never stand in f
     curl -X POST "$URL/api/import" -H "Authorization: Bearer $IMPORT_TOKEN" \
       -H 'Content-Type: application/json' --data-binary @seed.json
 
+### Closing Typeform
+
+Typeform's monthly totals are held in `metrics` as numbers only, and never go down: if entries are deleted in Typeform, the
+earlier total stays. To close the account, first run a last sync, check that it says `"ok":true` for Typeform, then remove
+`TYPEFORM_PAT`. Without it Typeform is no longer read and its totals stay in the report. To correct a total by hand,
+import it with source `Typeform` and rank 0.
+
+    curl -X POST "$URL/api/sync" -H "Authorization: Bearer $IMPORT_TOKEN"
+
 ## Signing in
 
 People enter their address and get a six-digit code by email. It lasts 10 minutes, works once and

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { model, label, shift, lastYear, addMonths, fillZeros, jmQuarter, siteRows } from '../public/periods.js';
+import { model, label, shift, lastYear, addMonths, fillZeros, jmQuarter, siteRows, keepHighest } from '../public/periods.js';
 
 const m = (month, metric, value, note) => ({ month: month + '-01', metric, value, source: 't', note });
 const base = { metrics: [], published: [], spend: [] };
@@ -191,12 +191,22 @@ test('the website\'s own forms add to Typeform, by form and by ad, and a split t
   const ad = (source, formId, completed, unfinished) => ({ source, campaign: source === 'none' ? 'none' : 'spring', ad: source === 'none' ? 'none' : 'dog', formId, completed, unfinished });
   const row = { month: '2030-01', form: 'applications', completed: 4, unfinished: 2, byForm: [{ id: 'short', name: 'Short form' }, { id: 'long', name: 'Long form' }], byAd: [ad('none', 'short', 2, 0), ad('facebook', 'short', 1, 1), ad('none', 'long', 1, 1)] };
   const empty = { month: '2030-02', form: 'contacts', completed: 0, unfinished: 0, byForm: [], byAd: [] };
-  const x = model({ ...base, metrics: [m('2030-01', 'applications', 10)], siteForms: siteRows([row, empty]) }, '2030-02-20');
+  const members = { month: '2030-01', form: 'paperless', completed: 9, unfinished: 0, byForm: [{ id: 'paperless', name: 'Go paperless' }], byAd: [ad('email', 'paperless', 9, 0)] };
+  const x = model({ ...base, metrics: [m('2030-01', 'applications', 10)], siteForms: siteRows([row, empty, members]) }, '2030-02-20');
   const g = x.get(M('2030-01'), 'applications');
   assert.deepEqual([g.value, g.source], [14, 't, Website forms']);
   const f = x.forms(M('2030-01'));
-  assert.deepEqual(f.forms.map(r => [r.name, r.completed, r.unfinished, r.rate]), [['Short form', 3, 1, 75], ['Long form', 1, 1, 50]]);
+  assert.deepEqual(f.forms.map(r => [r.name, r.completed, r.unfinished, r.rate]), [['Go paperless', 9, 0, 100], ['Short form', 3, 1, 75], ['Long form', 1, 1, 50]]);
   assert.deepEqual(f.ads.map(r => [r.ad, r.completed]), [['dog', 1]]);
   assert.deepEqual(x.forms(M('2030-02')).forms, []);
   assert.throws(() => siteRows([{ ...row, completed: 5 }]), /does not add up/);
+});
+
+test('a total stays when Typeform deletes entries or closes, and a covered month with none is zero', () => {
+  assert.deepEqual(keepHighest({ a: 5, b: 3, c: 2 }, { a: 4, b: 6, d: 1 }), { a: 5, b: 6, c: 2, d: 1 });
+  const s = month => ({ month, metric: 'applications', form_id: 'f', name: 'F', source: 'none', campaign: 'none', ad: 'none', completed: 2, unfinished: 0 });
+  const x = model({ ...base, metrics: [m('2030-01', 'callbacks', 3)], siteForms: [s('2030-01-01'), s('2030-03-01')] }, '2030-04-20');
+  assert.deepEqual(['2030-01', '2030-02', '2030-03'].map(k => x.get(M(k), 'callbacks').value), [3, 0, 0]);
+  assert.equal(x.get(M('2030-02'), 'applications').value, 0);
+  assert.equal(x.get(M('2030-04'), 'callbacks').value, null);
 });

@@ -2,7 +2,7 @@
 // stored data once. Each source is independent: one failing never blocks the others.
 import { OAuth2Client } from 'google-auth-library';
 import { pool, tx, upsertMetric } from './db.js';
-import { fillZeros, siteRows } from './public/periods.js';
+import { fillZeros, siteRows, keepHighest } from './public/periods.js';
 
 const env = process.env;
 const LIVE_FROM = env.LIVE_FROM || '2026-09-01'; // earlier months are verified history
@@ -64,8 +64,11 @@ async function typeform() {
     }
     const months = Object.entries(fillZeros(total, jerseyMonth(new Date().toISOString()))).filter(([m]) => m >= TYPEFORM_FROM);
     await tx(async c => {
-      await c.query("DELETE FROM metrics WHERE metric = $1 AND source = 'Typeform'", [metric]);
-      for (const [month, value] of months) await upsertMetric(c, { month, metric, value, source: 'Typeform', rank: 0 });
+      const { rows } = await c.query("SELECT month, value FROM metrics WHERE metric = $1 AND source = 'Typeform' AND value IS NOT NULL", [metric]);
+      const held = Object.fromEntries(rows.map(r => [r.month, r.value])), kept = keepHighest(held, Object.fromEntries(months));
+      const fell = Object.keys(held).filter(k => kept[k] > (total[k] ?? 0));
+      if (fell.length) out.push(`${metric}: Typeform now holds fewer entries, earlier total kept for ${fell.map(k => k.slice(0, 7)).join(' ')}`);
+      for (const [month, value] of Object.entries(kept)) await upsertMetric(c, { month, metric, value, source: 'Typeform', rank: 0 });
     });
   }
   // Name any other application form that has responses, so a new one is not missed.

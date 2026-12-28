@@ -275,7 +275,7 @@ function siteForms() {
   const head = '<th class="n">Finished</th><th class="n">Unfinished</th><th class="n">Finish rate</th>', none = s => s === 'none' ? 'Not tagged' : s === 'other' ? 'Other' : s;
   return `<div class="two"><section><h2>How many people finish each form</h2><p class="sub">The website's own forms. Unfinished means someone gave contact details but did not send the form.</p><table>
     <thead><tr><th>Form</th>${head}</tr></thead><tbody>${forms.map(f => `<tr><th scope="row">${esc(f.name)}</th>${cells(f)}</tr>`).join('')}</tbody></table></section>
-    ${ads.length ? `<section><h2>Forms that came from ads and links</h2><p class="sub">Entries that arrived through a tagged link. They are already in the totals above.</p><table>
+    ${ads.length ? `<section><h2>Forms that came from ads and links</h2><p class="sub">Entries that arrived through a tagged link. They are already in the totals above, except where a form is for existing members.</p><table>
     <thead><tr><th>Ad</th>${head}</tr></thead><tbody>${ads.map(a => `<tr><th scope="row">${esc(none(a.ad))}<small>${esc(none(a.source))}, ${esc(none(a.campaign))}</small></th>${cells(a)}</tr>`).join('')}</tbody></table></section>` : ''}</div>`;
 }
 
