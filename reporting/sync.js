@@ -29,7 +29,7 @@ const jerseyMonth = iso => {
 };
 
 // Answers are only looked at to skip our own test entries. Nothing personal is stored.
-const isTest = r => (r.answers ?? []).some(a => a.type === 'email' && /@factory\.je$/i.test(a.email ?? ''));
+const isTest = r => (r.answers ?? []).some(a => a.type === 'email' && /@factory\.je$|^test@test\.com$/i.test(a.email ?? ''));
 
 async function countForm(form) {
   const counts = {};
