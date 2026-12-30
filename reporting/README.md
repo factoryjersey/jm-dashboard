@@ -85,3 +85,6 @@ line's amount for the financial year, `monthly` its monthly amount if it has one
 financial year (October is 1) that amount starts. Line names match `spend_items.item`. Spend comes from invoices. Until a
 month is invoiced, Google Ads and Meta use the platform's own figure. Items in the groups `CSR activity` and
 `Company notices` are listed apart, because other budgets pay for them.
+
+Campaigns inside the paid social budget are `annual` rows in section `campaigns`: `line` is the name and dates, `kind` is
+`on` or `not_started`, `value` the budget. A row's kind is part of its key, so delete the old row when a campaign starts.

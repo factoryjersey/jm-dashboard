@@ -443,12 +443,15 @@ function budget() {
   const card = (name, v, under) => `<div class="kpi"><dt>${name}</dt><dd><div class="v">${v}</div><div class="c">${under}</div></dd></div>`;
   const pace = (l, name) => !l ? '' : card(name, l.spent || l.pace ? gbp(l.spent) : '–', l.pace
     ? `${gbp(l.pace.spent)} in ${run(l.pace)}, <b>${gbp(Math.abs(l.pace.budget - l.pace.spent))} ${l.pace.spent > l.pace.budget ? 'over' : 'under'}</b> ${gbp(l.monthly)} a month` : `${gbp(l.monthly)} a month from ${monthName(starts(l)).split(' ')[0]}`);
-  const chart = (l, id, title, sub) => {
+  const chart = (l, id, title, sub, after = '') => {
     if (!l) return '';
     const pts = l.by.map(m => ({ label: shortMonth(m.month), title: monthName(m.month), a: { value: m.value, f: gbp, name: 'Spent', status: m.month === M.thisMonth && !m.invoiced ? 'progress' : 'ok', note: m.month > M.thisMonth ? 'not started' : 'none' }, b: { value: m.budget, f: gbp, name: 'Budget', note: 'none' } }));
     return `<section><h2>${title}</h2><p class="sub">${sub}</p>
-      <div class="legend"><span><i style="background:var(--prior)"></i>Budget</span><span><i style="background:var(--accent)"></i>Spent</span></div>${bars(id, pts, gbp)}</section>`;
+      <div class="legend"><span><i style="background:var(--prior)"></i>Budget</span><span><i style="background:var(--accent)"></i>Spent</span></div>${bars(id, pts, gbp)}${after}</section>`;
   };
+  // Campaigns set up within the monthly budget. One that is switched off is waiting, not underspending.
+  const campaigns = data.annual.filter(a => a.section === 'campaigns' && a.fy === b.fy).sort((x, y) => (x.kind === 'not_started') - (y.kind === 'not_started'));
+  const list = campaigns.length ? `<table><thead><tr><th>Campaign</th><th class="n">Budget</th><th class="n">Status</th></tr></thead><tbody>${campaigns.map(c => `<tr><th scope="row">${esc(c.line)}</th><td class="n">${gbp(c.value)}</td><td class="n">${c.kind === 'not_started' ? 'Not started' : 'Switched on'}</td></tr>`).join('')}</tbody></table>` : '';
   const unused = social ? social.plan - social.monthly * social.by.filter(m => m.budget != null).length : 0;
   const so = b.months.filter(m => m <= M.thisMonth), val = (k, m) => M.get({ view: 'month', key: m }, k).value;
   const each = (l, k, m) => { const v = l?.by.find(x => x.month === m).value, c = val(k, m); return `<td class="n">${v == null ? '–' : gbp(v)}</td><td class="n">${c == null ? '–' : num(c)}</td><td class="n">${v && c ? gbp2(v / c) : '–'}</td>`; };
@@ -456,7 +459,7 @@ function budget() {
   return `<h1>Advertising budget ${b.fy}</h1><p class="lede">${gbp(b.spent)} of the ${gbp(b.plan)} advertising plan has been spent since October ${b.fy.slice(0, 4)}, leaving ${gbp(b.left)}.</p>
     <dl class="kpis four">${card('Plan for the year', gbp(b.plan), `October ${b.fy.slice(0, 4)} to September ${+b.fy.slice(0, 4) + 1}`)}${card('Spent so far', gbp(b.spent), `${(b.spent / b.plan * 100).toFixed(0)}% of the plan`)}${pace(google, 'Google Ads')}${pace(social, 'Meta and LinkedIn')}</dl>
     <div class="two">${chart(google, 'b-google', 'Google Ads by month', google ? `${gbp(google.plan)} for the year, spread evenly at ${gbp(google.monthly)} a month.` : '')}
-    ${chart(social, 'b-social', 'Meta and LinkedIn by month', social ? `${gbp(social.monthly)} a month from ${monthName(starts(social))}.${unused > .5 ? ` That uses ${gbp(social.plan - unused)} of the ${gbp(social.plan)} planned and leaves ${gbp(unused)} from the months before it started.` : ''}` : '')}</div>
+    ${chart(social, 'b-social', 'Meta and LinkedIn by month', social ? `${gbp(social.monthly)} a month from ${monthName(starts(social))}.${unused > .5 ? ` That uses ${gbp(social.plan - unused)} of the ${gbp(social.plan)} planned and leaves ${gbp(unused)} from the months before it started.` : ''}` : '', list)}</div>
     <section><h2>What the digital budget bought</h2><p class="sub">Clicks and cost per click for each platform, beside all online applications in the month.</p><div class="scroll"><table>
       <thead><tr><th>Month</th><th class="n">Google Ads spent</th><th class="n">Clicks</th><th class="n">Per click</th><th class="n">Meta and LinkedIn spent</th><th class="n">Meta link clicks</th><th class="n">Per click</th><th class="n">Online applications</th></tr></thead>
       <tbody>${so.map(m => `<tr><th scope="row">${monthName(m)}${m === M.thisMonth ? '<small>so far</small>' : ''}</th>${each(google, 'ad_clicks', m)}${each(social, 'meta_clicks', m)}<td class="n">${val('applications', m) == null ? '–' : num(val('applications', m))}</td></tr>`).join('')}</tbody></table></div></section>
