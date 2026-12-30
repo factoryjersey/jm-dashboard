@@ -87,4 +87,4 @@ month is invoiced, Google Ads and Meta use the platform's own figure. Items in t
 `Company notices` are listed apart, because other budgets pay for them.
 
 Campaigns inside the paid social budget are `annual` rows in section `campaigns`: `line` is the name and dates, `kind` is
-`on` or `not_started`, `value` the budget. A row's kind is part of its key, so delete the old row when a campaign starts.
+`on` or `not_started`, `value` the budget. Importing any campaign replaces that year's whole list.

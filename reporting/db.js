@@ -83,6 +83,9 @@ export function importData(d) {
       `INSERT INTO spend_items VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
        ON CONFLICT (ref) DO UPDATE SET month=$2, invoice=$3, issued=$4, description=$5, item=$6, grp=$7, amount=$8`,
       [s.ref, s.month, s.invoice, s.issued, s.description, s.item, s.grp, s.amount]);
+    // The campaign list is replaced whole for its year, so one that starts or stops leaves no old row.
+    const years = [...new Set((d.annual ?? []).filter(a => a.section === 'campaigns').map(a => a.fy))];
+    await c.query("DELETE FROM annual WHERE section = 'campaigns' AND fy = ANY($1)", [years]);
     for (const a of d.annual ?? []) await c.query(
       `INSERT INTO annual VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (fy, section, line, kind) DO UPDATE SET value=$5, source=$6`,
       [a.fy, a.section, a.line, a.kind, a.value, a.source]);
